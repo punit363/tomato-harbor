@@ -12,7 +12,9 @@
     "dev:gateway": "turbo run dev --filter=@tomato/gateway",
     "infra:up": "docker-compose -f compose.dev.yaml up -d --wait",
     "infra:down": "docker-compose -f compose.dev.yaml down",
-    "infra:status": "docker-compose -f compose.dev.yaml ps"
+    "infra:status": "docker-compose -f compose.dev.yaml ps",
+    "db:generate": "bun run --cwd packages/database db:generate",
+    "db:migrate": "bun run --cwd packages/database db:migrate"
   },
   "devDependencies": {
     "prettier": "3.9.6",

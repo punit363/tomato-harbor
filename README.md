@@ -26,9 +26,32 @@ PostgreSQL 17 includes pgvector and initializes the `vector` extension on a fres
 
 `POSTGRES_PORT`, `REDIS_PORT` and `POSTGRES_PASSWORD` can be overridden in the root `.env`. If changing ports or credentials, update the application's `DATABASE_URL` and `REDIS_URL` to match. An existing Postgres volume retains its original credentials; changing an environment variable does not change its password. The initialization SQL runs only on first initialization. Existing volumes can enable pgvector with `docker-compose -f compose.dev.yaml exec -T postgres psql -U tomato -d tomato -c 'CREATE EXTENSION IF NOT EXISTS vector'`.
 
-Container addresses will be `postgres:5432` and `redis:6379` when application services join this Compose network. No gateway/database integration or application migrations are included at this stage.
+Container addresses will be `postgres:5432` and `redis:6379` when application services join this Compose network. Application migrations are run separately using the database commands below. Gateway integration is pending.
 
 Image references follow the [pgvector Docker documentation](https://github.com/pgvector/pgvector#docker) and [official Redis image](https://hub.docker.com/_/redis). The release deployment will be configured separately.
+
+## Database schema and migrations
+
+Task 1.05 adds `@tomato/database`, using Drizzle and node-postgres. It owns typed schemas, generated migrations and `createDatabase(connectionString)`. Consumers must close the returned pool during shutdown. Importing the package neither reads environment variables nor opens connections. Gateway authentication will consume it in the next task.
+
+The initial tables are `teams` and `api_keys`. Each key belongs to a team through a restricted foreign key. Keys store a unique lowercase SHA-256 digest and display prefix, never a full key. Per-key RPM defaults to 60; zero blocks all requests and null means unlimited. Revocation is represented by a timestamp. Authentication and rate-limit enforcement are not implemented by this schema alone. Team deletion is restricted while keys exist to avoid accidental loss.
+
+Run these commands from the root after starting local infrastructure and setting `DATABASE_URL` in `.env`.
+
+```sh
+bun run db:generate
+bun run db:migrate
+```
+
+Generation is offline. Edit the TypeScript schema, generate a new migration, and review its SQL before applying it. Commit the generated SQL, snapshot and journal together. Never manually rewrite an applied migration. The migration runner loads root `.env`, obtains a PostgreSQL session advisory lock, and applies outstanding migrations with Drizzle's migration journal. Repeated runs do not recreate tables. Database credentials are never printed in failure output.
+
+These migrations create tables; they do not seed teams, create keys or add budget, prompt and trace tables. pgvector is enabled by the development container bootstrap. Future vector migrations must account for extension availability in the release deployment. Back up existing data before deployment migrations; there is no automatic down migration.
+
+A repeatable PostgreSQL component check is available. It runs synthetic fixtures in a transaction and rolls them back. It checks team ownership, duplicate digests, malformed digests, rate limits and restricted deletion. It is not a gateway end-to-end test.
+
+```sh
+docker-compose -f compose.dev.yaml exec -T postgres psql -U tomato -d tomato -v ON_ERROR_STOP=1 < packages/database/verification/schema-constraints.sql
+```
 
 ## Gateway
 

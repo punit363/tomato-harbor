@@ -9,3 +9,6 @@ bun.lock
 next-env.d.ts
 AGENTS.md
 .env*
+
+# Generated migration snapshots
+packages/database/drizzle/
