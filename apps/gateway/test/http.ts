@@ -16,6 +16,7 @@ export const createHttpClient = (app: Express) => {
   });
 
   return {
+    baseURL: async () => `http://127.0.0.1:${await listening}`,
     request: async (
       input:
         | string

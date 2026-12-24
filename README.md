@@ -77,7 +77,7 @@ Creation and rotation return `api_key` exactly once. Save it securely. Only its 
 
 Team keys authenticate `GET /v1/auth/me`, returning only teamId, keyId and rpm. Future versioned inference endpoints use the same authentication hook. Each request checks the database, rejecting revoked keys and inactive teams without a credential cache. Admin and inference credentials have separate purposes. Authentication storage failures return 503, and malformed or unknown credentials return 401. Responses are not cacheable, and raw authorization headers are not logged.
 
-Readiness remains 503 until provider integration exists. RPM is stored but enforcement belongs to the rate-limit milestone. Tests exercise the Express gateway using an injected in-memory identity store; no live gateway-to-database end-to-end test has been run.
+Readiness remains 503 while the remaining platform controls and dependency checks are unfinished. RPM is stored but enforcement belongs to the rate-limit milestone. Tests exercise the Express gateway using an injected in-memory identity store; no live gateway-to-database end-to-end test has been run.
 
 ## Gateway
 
@@ -86,10 +86,10 @@ The HTTP framework is Express, as selected by the user. Middleware attaches requ
 Run `bun run dev:gateway` from the root to build shared contracts and launch the gateway with file watching. The default address is `http://127.0.0.1:4000`. `GATEWAY_HOST`, `GATEWAY_PORT` and `LOG_LEVEL` override startup settings. `ENABLE_EVAL_HOOKS` accepts only `true` or `false` and defaults to `false`.
 
 - `GET /healthz` returns process liveness.
-- `GET /readyz` returns HTTP 503 until inference and its required dependencies are implemented.
+- `GET /readyz` returns HTTP 503 while full platform readiness checks are unfinished.
 - Unimplemented endpoints return a generic OpenAI-style error envelope.
 
-There is no chat completion endpoint yet. The OpenAI and Gemini adapters are implemented as internal components; routing and HTTP inference wiring are pending. Team authentication is implemented above. A successful liveness response does not establish readiness for inference. Provider credentials are optional during this foundation stage and never sent to clients.
+The authenticated `POST /v1/chat/completions` endpoint now connects to the OpenAI and Gemini adapters. Basic configured-model selection is implemented; team policies, fallback and platform controls remain pending. Team authentication is implemented above. A successful liveness response does not establish readiness for inference. Provider credentials remain optional at startup and are never sent to clients. Chat returns 503 if no complete key/model configuration is available.
 
 `bun run test` executes gateway configuration and isolated single-service HTTP component tests against an ephemeral localhost port with an injected fake identity store. External services are not called. No cross-service end-to-end tests have been run.
 
@@ -101,7 +101,7 @@ To build only the gateway and its dependencies, use `bun run build --filter=@tom
 
 `createConfiguredOpenAIProvider(config)` returns a provider only when both `OPENAI_API_KEY` and `OPENAI_MODEL` are present. It does not make a network call. No model is selected automatically: configure one after checking account access. Importing the module does not read environment variables or instantiate a client.
 
-The future request flow is authenticated chat controller → routing/service layer → provider adapter → OpenAI SDK → OpenAI. This task implements the adapter only. It does not change Express routes, readiness, authentication or database schemas. The Gemini wrapper is described below. Fallback, guardrails and budget enforcement belong to subsequent tasks.
+The request flow is authenticated chat controller → routing/service layer → provider adapter → OpenAI SDK → OpenAI. Task 1.07 implemented the adapter only. The later chat feature now connects it to Express; readiness, authentication and database schemas retain their existing behavior. The Gemini wrapper is described below. Fallback, guardrails and budget enforcement belong to subsequent tasks.
 
 Adapter behavior:
 
@@ -116,7 +116,7 @@ The `openai*.test.ts` component tests exercise the real SDK with an injected fak
 
 ## Gemini provider adapter (task 1.08)
 
-`src/providers/gemini.provider.ts` adds `createGeminiProvider` and `createConfiguredGeminiProvider`. The configured factory requires both `GEMINI_API_KEY` and `GEMINI_MODEL`; partial configuration leaves it unavailable. It uses the already installed OpenAI SDK against Google's fixed endpoint, `https://generativelanguage.googleapis.com/v1beta/openai/`, as approved by the user. No additional dependency, workspace, environment variable, HTTP endpoint or database change is introduced.
+`src/providers/gemini.provider.ts` adds `createGeminiProvider` and `createConfiguredGeminiProvider`. The configured factory requires both `GEMINI_API_KEY` and `GEMINI_MODEL`; partial configuration leaves it unavailable. It uses the already installed OpenAI SDK against Google's fixed endpoint, `https://generativelanguage.googleapis.com/v1beta/openai/`, as approved by the user. Task 1.08 introduced no additional dependency, workspace, environment variable, HTTP endpoint or database change. The later chat feature exposes both adapters through one endpoint.
 
 Both provider wrappers use `compatible.provider.ts` for SDK calls, streamed usage requests, cancellation, upstream cleanup and sanitized failures. A closed provider-name union selects a fixed endpoint. Each factory creates its own SDK client, so OpenAI and Gemini retain separate keys and models. SDK logging stays off and SDK retries stay disabled. The existing ten-second timeout is shared; full gateway deadlines and stream idle timeouts remain resilience work.
 
@@ -127,6 +127,16 @@ The compatible interface is beta and capabilities vary by model. Requests forwar
 The `gemini*.test.ts` tests use synthetic credentials and an injected fake transport with Google's compatible response/error shapes. They cover complete tool-history replay, opaque extension preservation, schema forwarding, missing usage, credential/model separation, arbitrarily fragmented SSE events, final usage, cancellation, early stream exit and error privacy. Existing OpenAI tests protect the extracted transport's behavior. These are component tests, not cross-service end-to-end tests.
 
 References: [Google OpenAI compatibility](https://aistudio.google.com/docs/openai) and [Google signature handling for compatible function calls](https://aistudio.google.com/docs/thought-signatures?generate-content=true#openai).
+
+## Chat completion endpoint
+
+`POST /v1/chat/completions` now accepts an active team key in `Authorization: Bearer <key>`. Authentication runs before body parsing, then the chat router/controller validates the request, selects a configured provider and sends either a JSON completion or SSE events. See [chat usage and behavior](docs/gateway-chat.md) for examples, supported fields and failure behavior.
+
+Code follows `app.ts` → `routes/chat.routes.ts` → `controllers/chat.controller.ts` → `services/chat.service.ts` → provider adapter. Validation lives in `validation/chat*.schemas.ts`; SSE framing/backpressure lives in `streaming/chat-stream.ts`; sanitized provider-to-HTTP errors live in `utils/chat-errors.ts`. Existing API key authentication and a one-MiB JSON body limit apply. Provider dependencies are injectable for isolated component tests.
+
+Known configured model IDs select their provider. `auto` and unknown IDs currently choose the first configured provider: OpenAI, then Gemini. This is temporary priority selection, not team-policy routing or automatic fallback. Neither provider being configured returns 503. `/readyz` intentionally remains 503 until the remaining platform checks are implemented.
+
+The component suite includes official SDK calls to this single HTTP service using fake identity/provider dependencies, incremental streaming, tool metadata, backpressure, disconnect cancellation, and pre/post-output errors. These tests do not call real providers, Redis or PostgreSQL and do not establish live model compatibility. Budgets, RPM enforcement, PII protection, prompt resolution, evaluation hooks, traces and resilience remain later features.
 
 ## Workspace dependencies
 

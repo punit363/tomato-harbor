@@ -1,0 +1,85 @@
+# Chat completions
+
+The gateway exposes `POST /v1/chat/completions` to authenticated team keys. It uses the OpenAI Chat Completions wire format for the supported fields below. Model-specific capabilities still depend on the selected provider.
+
+## Configuration and selection
+
+Run the existing database migrations, provision a team key through the administrator endpoints, and configure at least one provider key/model pair in root `.env`:
+
+- `OPENAI_API_KEY` with `OPENAI_MODEL`
+- `GEMINI_API_KEY` with `GEMINI_MODEL`
+
+Do not place provider credentials in client applications. A partial key/model pair leaves that provider unavailable. No provider credentials are required for component tests. This feature does not perform model discovery or pick a model ID automatically.
+
+Known model IDs select the matching configured provider. `auto` and unknown IDs use the first available configured provider, OpenAI before Gemini. If both providers use the same model ID, configured order resolves the match. This is initial selection, not tenant policy routing. There is no retry or fallback in this feature.
+
+## Client example
+
+With a running gateway, an existing team key and the approved OpenAI SDK:
+
+```typescript
+import OpenAI from "openai";
+
+const client = new OpenAI({
+  apiKey: process.env.TOMATO_API_KEY,
+  baseURL: "http://127.0.0.1:4000/v1",
+  maxRetries: 0,
+});
+
+const response = await client.chat.completions.create({
+  model: "auto",
+  messages: [{ role: "user", content: "Explain the refund policy." }],
+});
+
+console.log(response.choices[0]?.message);
+```
+
+Real-provider examples consume API credits when executed. They were not executed as part of the component checks.
+
+To stream, set `stream: true` and iterate over the returned events. To receive the final usage event, include `stream_options: { include_usage: true }`. The adapter always asks upstream for usage, while the HTTP response honors the client's include-usage setting. With usage disabled, usage-only events are omitted and other events contain `usage: null`.
+
+## Supported request profile
+
+| Fields              | Support                                                                                                                                                                             |
+| ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `model`, `messages` | Required nonempty model and message list.                                                                                                                                           |
+| Message roles       | `system`, `developer`, `user`, `assistant`, `tool`. Text strings and text parts; user content also accepts image URL parts.                                                         |
+| Tools               | Function definitions, function tool calls, tool results, named/automatic/required tool choice and parallel-tool setting. The application executes tools; the gateway forwards them. |
+| Structured output   | `response_format` text, JSON object or JSON Schema. Provider forwarding only; validation and repair are future guardrail work.                                                      |
+| Streaming           | Boolean `stream`; optional `stream_options.include_usage` when streaming.                                                                                                           |
+| Generation options  | `max_tokens`, `max_completion_tokens`, `temperature`, `top_p`, `frequency_penalty`, `presence_penalty`, `stop`, `seed`, `n`, `user`, `reasoning_effort`.                            |
+
+Root fields outside this profile return a sanitized 400 instead of being silently dropped. Invalid known fields also return 400. Full parameter parity with every OpenAI endpoint is not claimed. Unsupported provider/model combinations can still be rejected upstream.
+
+Nested message/tool objects preserve opaque provider extensions. Retain the entire assistant message when replaying tool history, including Gemini signature metadata. For streamed tool calls, accumulate function argument fragments by index and retain all extension fields before returning the tool result. Never manufacture or log opaque signature values.
+
+## Response lifecycle
+
+Normal completions preserve the provider response, including usage, model details and tool calls.
+
+Streaming forwards `data: <JSON>` events incrementally. Successful streams end with `data: [DONE]`. The gateway waits for a visible upstream event before committing SSE headers, so an upfront failure can retain its HTTP status and JSON error body. A failure after streaming starts sends a sanitized error event, then closes without `[DONE]`. It never switches providers after sending partial content or tool instructions.
+
+When the HTTP response buffer fills, the gateway waits for `drain` before consuming another provider event. Client disconnects abort upstream work for either response mode. Cleanup removes listeners and closes the adapter iterator. Proxy buffering is discouraged using `X-Accel-Buffering: no`; deployment-level proxy settings still need verification.
+
+## Error behavior
+
+| Scenario                                      | HTTP response                                  |
+| --------------------------------------------- | ---------------------------------------------- |
+| Missing, invalid or revoked team key          | 401                                            |
+| Authentication store unavailable              | 503                                            |
+| Invalid chat shape or unsupported root option | 400                                            |
+| Body exceeds one MiB                          | 413                                            |
+| No configured providers                       | 503                                            |
+| Provider rejects input with 400/422           | 400                                            |
+| Provider rate limit                           | 429, with sanitized Retry-After when available |
+| Provider timeout                              | 504                                            |
+| Provider unavailable                          | 503                                            |
+| Other upstream or unexpected provider failure | 502                                            |
+
+Provider authentication failures are upstream failures (502), not a rejection of the team's gateway key. Provider response bodies and raw messages never appear in error output. Errors after SSE starts must retain HTTP 200; the error event is authoritative.
+
+## Verification and current limits
+
+Tests use the actual Express server and, in compatibility cases, the official OpenAI client against an ephemeral localhost port with fake identity/provider dependencies. Provider adapter tests separately exercise the SDK using injected fake fetch. No live provider, PostgreSQL, Redis or deployment end-to-end tests were run. Live provider calls require user permission under repository instructions.
+
+This slice does not implement per-team routing policies, retries/fallback, circuit breakers, rate enforcement, budgets, PII redaction, blocked topics, JSON repair, tracing, prompt registry or exact contest evaluation hooks. Full readiness remains 503. Keep the existing localhost default while those controls are being developed. Provider request timeouts exist; gateway-wide deadlines and active-stream idle timeouts are part of resilience work.

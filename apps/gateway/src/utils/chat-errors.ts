@@ -1,0 +1,45 @@
+import type { ApiErrorResponse } from "@tomato/contracts";
+import { ProviderError } from "../providers/provider-error.js";
+
+export const chatError = (
+  error: unknown,
+): {
+  status: number;
+  body: ApiErrorResponse;
+  retryAfter?: string;
+} => {
+  const provider = error instanceof ProviderError ? error : undefined;
+  const status =
+    provider?.code === "provider_timeout"
+      ? 504
+      : provider?.status === 429
+        ? 429
+        : provider?.status === 400 || provider?.status === 422
+          ? 400
+          : provider?.code === "provider_unavailable"
+            ? 503
+            : 502;
+  const code = provider?.code ?? "provider_error";
+  const retryAfter = provider?.retryAfterMs;
+
+  return {
+    status,
+    body: {
+      error: {
+        message: "The model provider could not complete the request.",
+        type:
+          status === 429
+            ? "rate_limit_error"
+            : status === 400
+              ? "invalid_request_error"
+              : "server_error",
+        code,
+        param: null,
+      },
+    },
+    retryAfter:
+      retryAfter !== undefined && Number.isFinite(retryAfter) && retryAfter >= 0
+        ? String(Math.ceil(retryAfter / 1000))
+        : undefined,
+  };
+};

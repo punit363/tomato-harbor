@@ -1,0 +1,89 @@
+import type { RequestHandler } from "express";
+import type { ChatRequest, LLMProvider } from "../providers/provider.types.js";
+import { chatCompletionSchema } from "../validation/chat.schemas.js";
+import { selectProvider } from "../services/chat.service.js";
+import { chatError } from "../utils/chat-errors.js";
+import { streamChat, writeSSE } from "../streaming/chat-stream.js";
+
+export const createChatCompletion =
+  (providers: readonly LLMProvider[]): RequestHandler =>
+  async (request, reply) => {
+    const parsed = chatCompletionSchema.safeParse(request.body);
+
+    if (!parsed.success) {
+      reply.status(400).json({
+        error: {
+          message: "Invalid chat completion request.",
+          type: "invalid_request_error",
+          code: "invalid_request",
+          param: null,
+        },
+      });
+      return;
+    }
+
+    const { model, stream, stream_options, ...input } = parsed.data;
+    const provider = selectProvider(providers, model);
+
+    if (!provider) {
+      reply.status(503).json({
+        error: {
+          message: "No model provider is configured.",
+          type: "server_error",
+          code: "inference_not_configured",
+          param: null,
+        },
+      });
+      return;
+    }
+
+    const controller = new AbortController();
+    const disconnected = () => controller.abort();
+    const chat: ChatRequest = input;
+
+    reply.once("close", disconnected);
+    reply.once("error", disconnected);
+    request.once("aborted", disconnected);
+
+    try {
+      if (stream) {
+        await streamChat(
+          reply,
+          provider.stream(chat, controller.signal),
+          controller.signal,
+          stream_options?.include_usage === true,
+        );
+      } else {
+        const result = await provider.complete(chat, controller.signal);
+
+        if (!controller.signal.aborted) {
+          reply.json(result);
+        }
+      }
+    } catch (error) {
+      if (controller.signal.aborted || reply.destroyed) {
+        return;
+      }
+
+      const failure = chatError(error);
+
+      if (reply.headersSent) {
+        await writeSSE(reply, failure.body, controller.signal).catch(
+          () => undefined,
+        );
+        reply.end();
+        return;
+      }
+
+      if (failure.retryAfter) {
+        reply.header("retry-after", failure.retryAfter);
+      }
+
+      reply.status(failure.status).json(failure.body);
+    } finally {
+      controller.abort();
+      reply.off("close", disconnected);
+      reply.off("error", disconnected);
+      request.off("aborted", disconnected);
+    }
+  };
