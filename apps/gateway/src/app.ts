@@ -11,9 +11,14 @@ import { createHealthRouter } from "./routes/health.routes.js";
 import { createIdentityRouter } from "./routes/identity.routes.js";
 import { createTeamsRouter } from "./routes/teams.routes.js";
 
+import { createChatRouter } from "./routes/chat.routes.js";
+import { configuredProviders } from "./services/chat.service.js";
+import type { LLMProvider } from "./providers/provider.types.js";
+
 export const buildApp = (
   config: GatewayConfig,
   store?: IdentityStore,
+  providers: readonly LLMProvider[] = configuredProviders(config),
 ): Express => {
   const app = express();
 
@@ -30,6 +35,7 @@ export const buildApp = (
 
   app.use("/api/admin/teams", createTeamsRouter(store));
   app.use("/v1", createIdentityRouter());
+  app.use("/v1", createChatRouter(providers));
 
   app.use(notFound);
   app.use(createErrorHandler(config));
