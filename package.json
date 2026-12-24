@@ -9,7 +9,10 @@
     "check-types": "turbo run check-types",
     "format:check": "prettier --check .",
     "test": "turbo run test",
-    "dev:gateway": "turbo run dev --filter=@tomato/gateway"
+    "dev:gateway": "turbo run dev --filter=@tomato/gateway",
+    "infra:up": "docker-compose -f compose.dev.yaml up -d --wait",
+    "infra:down": "docker-compose -f compose.dev.yaml down",
+    "infra:status": "docker-compose -f compose.dev.yaml ps"
   },
   "devDependencies": {
     "prettier": "3.9.6",

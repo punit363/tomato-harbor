@@ -16,6 +16,20 @@ bun run dev
 
 Run `bun run format` to apply formatting. ESLint reports errors with zero warnings allowed. Strict TypeScript checking is inherited from `@repo/typescript-config` by the apps and UI package.
 
+## Local infrastructure
+
+Start Colima or Docker Desktop, then run `bun run infra:up`. This project uses the available standalone `docker-compose` command. Docker Desktop users can run `docker compose -f compose.dev.yaml up -d --wait` instead.
+
+`bun run infra:status` displays health. `bun run infra:down` stops the project containers and preserves named volumes. Do not add `--volumes` unless intentionally deleting local database data.
+
+PostgreSQL 17 includes pgvector and initializes the `vector` extension on a fresh volume. Redis uses append-only persistence with a one-second fsync interval. Both are bound to localhost for host-run application development. Their default URLs are documented in `.env.example`. These development credentials and host ports are unsuitable for the public EC2 deployment.
+
+`POSTGRES_PORT`, `REDIS_PORT` and `POSTGRES_PASSWORD` can be overridden in the root `.env`. If changing ports or credentials, update the application's `DATABASE_URL` and `REDIS_URL` to match. An existing Postgres volume retains its original credentials; changing an environment variable does not change its password. The initialization SQL runs only on first initialization. Existing volumes can enable pgvector with `docker-compose -f compose.dev.yaml exec -T postgres psql -U tomato -d tomato -c 'CREATE EXTENSION IF NOT EXISTS vector'`.
+
+Container addresses will be `postgres:5432` and `redis:6379` when application services join this Compose network. No gateway/database integration or application migrations are included at this stage.
+
+Image references follow the [pgvector Docker documentation](https://github.com/pgvector/pgvector#docker) and [official Redis image](https://hub.docker.com/_/redis). The release deployment will be configured separately.
+
 ## Gateway
 
 Run `bun run dev:gateway` from the root to build shared contracts and launch the gateway with file watching. The default address is `http://127.0.0.1:4000`. `GATEWAY_HOST`, `GATEWAY_PORT` and `LOG_LEVEL` override startup settings. `ENABLE_EVAL_HOOKS` accepts only `true` or `false` and defaults to `false`.
