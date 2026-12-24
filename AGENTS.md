@@ -8,3 +8,40 @@ Read `docs/README.md` inside that installed package first, then read the relevan
 
 This block is written and re-added by `turbo` before repository-scoped commands when an AI agent is detected. In the Turborepo source repository, its template is defined in `crates/turborepo-cli/src/cli/agent_guidance.rs`. Removing the managed block while updates are enabled means a later qualifying invocation will add it again. Set `"agentGuidance": true` in the root `turbo.json` or `turbo.jsonc` to opt in; this does not remove an existing block. Keep the block committed with your work to avoid an uncommitted change on the next agent invocation.
 <!-- END:turborepo-agent-rules -->
+
+# Project collaboration and delivery
+
+## Task explanations and implementation
+
+- Every time a task starts, explain to the user what the task is, why the change is needed, and how it will be implemented before implementation begins. Cover affected components, interactions, and important tradeoffs. Do not assume this is understood from earlier planning.
+- Read the relevant issue, specification, repository instructions, and existing code. Define testable acceptance criteria and reuse existing work.
+- Explain a new workspace's responsibility and consumers before creating it. Add workspaces when needed.
+- Implement small, complete slices. Prioritize mandatory contest functionality before bonuses. Favor maintainable solutions and control provider and agent costs.
+- Work autonomously within agreed scope. Ask when a choice materially changes behavior or risk. Preserve unrelated work, and report unrelated issues unless blocking or trivial to fix.
+
+## GitHub flow
+
+- Use short-lived branches from current main, such as `feat/database-schema` or `fix/budget-settlement`. Inspect local and remote state first; preserve unpublished commits and existing history.
+- Create or reuse one issue per coherent deliverable. Include the problem, scope, acceptance criteria, dependencies, and Notion task link.
+- Commit meaningful increments. Open focused PRs linking their issue and Notion task. Use `Closes #<number>` only when fully resolving the issue.
+- PRs explain what changed, why, checks performed, and limitations. Review diffs and checks before merging. Prefer regular merge commits and follow user instructions for review, merging, and publication.
+- Never add an agent co-author. Regenerate generated artifacts through their tools; follow formatting and changelog conventions.
+
+## Progress tracking
+
+- GitHub owns implementation details, bugs, technical discussion, and code review. Notion owns milestones, deadlines, task progress, rubric coverage, and demo evidence. Cross-link them without duplicating detailed requirements.
+- Use Building when work starts, Checking during verification, Blocked for concrete dependencies, and Done after task-specific acceptance passes. A completed task does not complete its milestone.
+- Record accessible evidence. Distinguish local commits, published commits, merged PRs, and deployments. Verify rubric coverage with measured evidence; never invent results or scores.
+
+## Verification and handoff
+
+- Run checks appropriate to risk and fix failures introduced by the change. Reproduce bugs and add meaningful regression tests. Inspect rendered UI and test native apps on the relevant platform when available.
+- Obtain user permission before end-to-end tests across system boundaries. Existing permission for the same scope persists; an unanswered request is not approval. Component tests do not prove live integrations.
+- Carefully verify accounting, refunds, tenant isolation, security, data loss, and migrations. Cover concurrency, authorization, retries, and idempotency where relevant. Never expose secrets or raw customer data.
+- Summarize changes, verification, assumptions, limitations, and blockers, then update the issue, PR, and Notion with evidence.
+
+## PR automation and code review
+
+- Required GitHub Actions checks must pass before merging. Enable auto-merge only after inspecting review findings; do not enable it on every new PR automatically.
+- Deliberately review migrations, authentication, budgets, and refund changes. AI review is advisory and does not replace tests or design understanding.
+- Review for tenant isolation, atomic accounting, safe retries, PII exposure, cache correctness, and migration safety. Report actionable defects with file locations and verification steps.
