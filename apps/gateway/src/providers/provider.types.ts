@@ -10,8 +10,18 @@ export type ChatRequest = Omit<
   "model" | "stream" | "stream_options"
 >;
 
+export type ProviderName = "openai" | "gemini";
+
+export interface ProviderOptions {
+  apiKey: string;
+  model: string;
+  timeoutMs?: number;
+  // Tests replace transport, while still exercising the real SDK.
+  fetch?: typeof globalThis.fetch;
+}
+
 export interface LLMProvider {
-  readonly name: string;
+  readonly name: ProviderName;
   readonly model: string;
   complete: (
     request: ChatRequest,
