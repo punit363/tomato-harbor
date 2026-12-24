@@ -54,6 +54,12 @@ The database component verification uses synthetic fixtures that are rolled back
 docker-compose -f compose.dev.yaml exec -T postgres psql -U tomato -d tomato -v ON_ERROR_STOP=1 < packages/database/verification/schema-constraints.sql
 ```
 
+## Gateway organization
+
+`src/app.ts` composes the application and middleware order. `src/index.ts` owns the process lifecycle. Feature routers in `src/routes` map URLs to handlers in `src/controllers`. `src/middleware` handles authentication, request context and errors. Shared credential logic is in `src/services/api-keys.service.ts`; input schemas and Express request types have their own locations. Prisma persistence remains in the database workspace.
+
+For example, a key rotation follows `app.ts` → team router → key router → key controller → Prisma identity store. The nested key router preserves the parent teamId with mergeParams. This organization follows responsibility boundaries without requiring every feature to have every layer.
+
 ## Team authentication
 
 The gateway now reads `DATABASE_URL` and `ADMIN_API_KEY`. The administrator key must be at least 32 characters when configured. Blank leaves administration disabled. Use a separate random administrator secret; never reuse team/provider keys. Keep the gateway on localhost until HTTPS is configured.

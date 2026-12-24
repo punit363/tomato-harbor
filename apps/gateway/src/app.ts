@@ -1,13 +1,15 @@
-import express, { type ErrorRequestHandler, type Express } from "express";
-import { randomUUID } from "node:crypto";
-import type {
-  ApiErrorResponse,
-  HealthResponse,
-  ReadinessResponse,
-} from "@tomato/contracts";
+import express, { type Express } from "express";
 import type { IdentityStore } from "@tomato/database";
-import { registerIdentity } from "./identity.js";
 import type { GatewayConfig } from "./config.js";
+import { requestContext } from "./middleware/request-context.middleware.js";
+import { createAuthenticationMiddleware } from "./middleware/authentication.middleware.js";
+import {
+  createErrorHandler,
+  notFound,
+} from "./middleware/errors.middleware.js";
+import { createHealthRouter } from "./routes/health.routes.js";
+import { createIdentityRouter } from "./routes/identity.routes.js";
+import { createTeamsRouter } from "./routes/teams.routes.js";
 
 export const buildApp = (
   config: GatewayConfig,
@@ -17,90 +19,20 @@ export const buildApp = (
 
   app.disable("x-powered-by");
   app.disable("etag");
-  app.use((request, reply, next) => {
-    request.requestId = randomUUID();
-    request.identity = null;
-    reply.setHeader("x-request-id", request.requestId);
-    next();
-  });
 
-  app.get("/healthz", (_request, reply) => {
-    const body: HealthResponse = { status: "ok", service: "gateway" };
+  app.use(requestContext);
+  app.use(createHealthRouter());
 
-    reply.json(body);
-  });
+  // Authentication must run before parsing protected request bodies.
+  app.use("/api/admin", createAuthenticationMiddleware("admin", config, store));
+  app.use("/v1", createAuthenticationMiddleware("team", config, store));
+  app.use(express.json({ limit: 1_048_576 }));
 
-  app.get("/readyz", (_request, reply) => {
-    const body: ReadinessResponse = {
-      status: "not_ready",
-      reason: "inference_not_configured",
-    };
+  app.use("/api/admin/teams", createTeamsRouter(store));
+  app.use("/v1", createIdentityRouter());
 
-    reply.status(503).json(body);
-  });
+  app.use(notFound);
+  app.use(createErrorHandler(config));
 
-  registerIdentity(app, config, store);
-  app.use((_request, reply) => {
-    const body: ApiErrorResponse = {
-      error: {
-        message: "Endpoint not found",
-        type: "invalid_request_error",
-        code: "not_found",
-        param: null,
-      },
-    };
-
-    reply.status(404).json(body);
-  });
-
-  const errorHandler: ErrorRequestHandler = (
-    error: unknown,
-    request,
-    reply,
-    next,
-  ) => {
-    if (reply.headersSent) {
-      next(error);
-      return;
-    }
-
-    const candidate =
-      typeof error === "object" && error !== null
-        ? "statusCode" in error
-          ? error.statusCode
-          : "status" in error
-            ? error.status
-            : undefined
-        : undefined;
-    const status =
-      typeof candidate === "number" &&
-      Number.isInteger(candidate) &&
-      candidate >= 400 &&
-      candidate < 500
-        ? candidate
-        : 500;
-
-    // No automatic request logging, raw URLs, bodies, headers, or driver errors.
-    if (status === 500 && config.LOG_LEVEL !== "silent")
-      console.error(
-        JSON.stringify({
-          event: "request_failed",
-          requestId: request.requestId,
-        }),
-      );
-
-    const body: ApiErrorResponse = {
-      error: {
-        message: status === 500 ? "Internal server error" : "Invalid request",
-        type: status === 500 ? "server_error" : "invalid_request_error",
-        code: status === 500 ? "internal_error" : "invalid_request",
-        param: null,
-      },
-    };
-
-    reply.status(status).json(body);
-  };
-
-  app.use(errorHandler);
   return app;
 };

@@ -5,7 +5,7 @@ import { randomUUID } from "node:crypto";
 import type { IdentityStore, Identity, KeyMaterial } from "@tomato/database";
 import { buildApp } from "../src/app.js";
 import { readConfig } from "../src/config.js";
-import { generateKey, digestKey } from "../src/identity.js";
+import { generateKey, digestKey } from "../src/services/api-keys.service.js";
 
 const admin = "admin-component-fixture-with-32-characters";
 const fixture = () => {
@@ -94,6 +94,16 @@ test("team lifecycle, revocation, rotation and tenant isolation", async (t) => {
 
   assert.ok(!JSON.stringify([...f.keys.values()]).includes(first.api_key));
   assert.equal(created.headers["cache-control"], "no-store");
+  const additional = await client.request({
+    method: "POST",
+    url: `/api/admin/teams/${first.teamId}/keys`,
+    headers,
+    payload: { name: "Additional key" },
+  });
+
+  assert.equal(additional.statusCode, 201);
+  assert.equal(additional.json().teamId, first.teamId);
+
   const auth = { authorization: `Bearer ${first.api_key}` };
   const me = await client.request({ url: "/v1/auth/me", headers: auth });
 
