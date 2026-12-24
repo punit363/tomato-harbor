@@ -40,3 +40,6 @@ yarn-error.log*
 
 # Private credentials
 *.key
+
+# Generated Prisma client
+packages/database/src/generated/

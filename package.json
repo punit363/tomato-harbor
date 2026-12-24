@@ -14,7 +14,9 @@
     "infra:down": "docker-compose -f compose.dev.yaml down",
     "infra:status": "docker-compose -f compose.dev.yaml ps",
     "db:generate": "bun run --cwd packages/database db:generate",
-    "db:migrate": "bun run --cwd packages/database db:migrate"
+    "db:migrate": "bun run --cwd packages/database db:migrate",
+    "db:baseline": "bun run --cwd packages/database db:baseline",
+    "db:check": "bun run --cwd packages/database db:check"
   },
   "devDependencies": {
     "prettier": "3.9.6",
