@@ -89,7 +89,7 @@ Run `bun run dev:gateway` from the root to build shared contracts and launch the
 - `GET /readyz` returns HTTP 503 until inference and its required dependencies are implemented.
 - Unimplemented endpoints return a generic OpenAI-style error envelope.
 
-There is no chat completion endpoint yet. The OpenAI adapter is implemented as an internal component; routing and HTTP inference wiring are pending. Team authentication is implemented above. A successful liveness response does not establish readiness for inference. Provider credentials are optional during this foundation stage and never sent to clients.
+There is no chat completion endpoint yet. The OpenAI and Gemini adapters are implemented as internal components; routing and HTTP inference wiring are pending. Team authentication is implemented above. A successful liveness response does not establish readiness for inference. Provider credentials are optional during this foundation stage and never sent to clients.
 
 `bun run test` executes gateway configuration and isolated single-service HTTP component tests against an ephemeral localhost port with an injected fake identity store. External services are not called. No cross-service end-to-end tests have been run.
 
@@ -97,22 +97,36 @@ To build only the gateway and its dependencies, use `bun run build --filter=@tom
 
 ## OpenAI provider adapter (task 1.07)
 
-`apps/gateway/src/providers/openai.provider.ts` uses the user-approved official OpenAI TypeScript SDK. It implements the internal `LLMProvider` contract with `complete(request, signal?)` and `stream(request, signal?)`. Requests, completions and chunks reuse the SDK's OpenAI-compatible wire types. This keeps tool-call IDs, partial arguments, model metadata and usage details intact for routing and accounting consumers.
+`apps/gateway/src/providers/openai.provider.ts` configures OpenAI using the user-approved official OpenAI TypeScript SDK through `compatible.provider.ts`. It implements the internal `LLMProvider` contract with `complete(request, signal?)` and `stream(request, signal?)`. Requests, completions and chunks reuse the SDK's OpenAI-compatible wire types. This keeps tool-call IDs, partial arguments, model metadata and usage details intact for routing and accounting consumers.
 
 `createConfiguredOpenAIProvider(config)` returns a provider only when both `OPENAI_API_KEY` and `OPENAI_MODEL` are present. It does not make a network call. No model is selected automatically: configure one after checking account access. Importing the module does not read environment variables or instantiate a client.
 
-The future request flow is authenticated chat controller → routing/service layer → provider adapter → OpenAI SDK → OpenAI. This task implements the adapter only. It does not change Express routes, readiness, authentication or database schemas. Gemini, fallback, guardrails and budget enforcement belong to subsequent tasks.
+The future request flow is authenticated chat controller → routing/service layer → provider adapter → OpenAI SDK → OpenAI. This task implements the adapter only. It does not change Express routes, readiness, authentication or database schemas. The Gemini wrapper is described below. Fallback, guardrails and budget enforcement belong to subsequent tasks.
 
 Adapter behavior:
 
 - The upstream URL is fixed to `https://api.openai.com/v1`, preventing an SDK environment override from redirecting provider credentials.
-- SDK logging is disabled. Upstream errors become a sanitized `ProviderError` containing a code, retryability, optional HTTP status and parsed Retry-After delay. Raw error messages, response bodies and causes are discarded.
+- SDK logging is disabled. Upstream errors become a sanitized `ProviderError` containing a provider-neutral message, code, retryability, optional HTTP status and parsed Retry-After delay. Raw error messages, response bodies and causes are discarded.
 - SDK retries are disabled. Later gateway resilience will own attempt counts, deadlines and fallback. HTTP 408, 429, 5xx, connection failures and timeouts are classified as retryable; cancellation and other rejected requests are not.
 - The default SDK request timeout is ten seconds, overridable through the factory's `timeoutMs`. A caller can supply an AbortSignal. A separate active-stream idle timeout and gateway-wide deadline will be added with resilience.
 - Streaming requests enable `include_usage`, yield text/tool deltas and final usage chunks unchanged, and abort upstream when the consumer stops. They do not generate HTTP SSE frames or execute tools; those are consumers' responsibilities. Asynchronous generator syntax is used because arrow functions cannot yield.
 - JSON Schema options are forwarded. Local output validation and repair are not implemented in this adapter.
 
 The `openai*.test.ts` component tests exercise the real SDK with an injected fake fetch. No external network, provider credits or real credentials are used. Passing these tests does not prove model availability or live provider behavior. Live API verification remains pending permission. The optional factory `fetch` parameter exists for test transport injection; it is not exposed through request input or environment configuration.
+
+## Gemini provider adapter (task 1.08)
+
+`src/providers/gemini.provider.ts` adds `createGeminiProvider` and `createConfiguredGeminiProvider`. The configured factory requires both `GEMINI_API_KEY` and `GEMINI_MODEL`; partial configuration leaves it unavailable. It uses the already installed OpenAI SDK against Google's fixed endpoint, `https://generativelanguage.googleapis.com/v1beta/openai/`, as approved by the user. No additional dependency, workspace, environment variable, HTTP endpoint or database change is introduced.
+
+Both provider wrappers use `compatible.provider.ts` for SDK calls, streamed usage requests, cancellation, upstream cleanup and sanitized failures. A closed provider-name union selects a fixed endpoint. Each factory creates its own SDK client, so OpenAI and Gemini retain separate keys and models. SDK logging stays off and SDK retries stay disabled. The existing ten-second timeout is shared; full gateway deadlines and stream idle timeouts remain resilience work.
+
+Gemini responses and tool-call history are forwarded intact, including opaque extension fields such as signature metadata. Consumers must preserve the entire assistant message and every streamed tool-call extension when assembling conversation history. Dropping metadata while reconstructing messages can break subsequent Gemini tool calls. The adapter does not interpret, recreate or log these opaque fields. It preserves provider-reported cached/reasoning token details and leaves absent usage undefined rather than claiming zero usage.
+
+The compatible interface is beta and capabilities vary by model. Requests forward the existing OpenAI-compatible fields, including tools and JSON Schema options; unsupported options surface as sanitized provider errors. This does not establish that every OpenAI field works on Gemini. Model availability, live streaming usage and multi-turn function calling still need real-provider verification with permission. Native Gemini API features are outside this adapter's scope.
+
+The `gemini*.test.ts` tests use synthetic credentials and an injected fake transport with Google's compatible response/error shapes. They cover complete tool-history replay, opaque extension preservation, schema forwarding, missing usage, credential/model separation, arbitrarily fragmented SSE events, final usage, cancellation, early stream exit and error privacy. Existing OpenAI tests protect the extracted transport's behavior. These are component tests, not cross-service end-to-end tests.
+
+References: [Google OpenAI compatibility](https://aistudio.google.com/docs/openai) and [Google signature handling for compatible function calls](https://aistudio.google.com/docs/thought-signatures?generate-content=true#openai).
 
 ## Workspace dependencies
 

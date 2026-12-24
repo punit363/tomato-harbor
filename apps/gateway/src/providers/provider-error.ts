@@ -16,7 +16,7 @@ export class ProviderError extends Error {
     readonly retryAfterMs?: number,
   ) {
     // Never retain the original SDK error: it may contain request/response data.
-    super(`OpenAI request failed (${code}).`);
+    super(`Provider request failed (${code}).`);
     this.name = "ProviderError";
   }
 }
