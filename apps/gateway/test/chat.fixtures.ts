@@ -63,6 +63,7 @@ export const fakeProvider = (
 
 export const chatFixture = (
   providers: readonly LLMProvider[] = [fakeProvider()],
+  enableEvaluationHooks = false,
 ) => {
   const key = generateKey();
   const unused = async (): Promise<never> => {
@@ -79,7 +80,14 @@ export const chatFixture = (
     rotateKey: unused,
   };
   const client = createHttpClient(
-    buildApp(readConfig({ LOG_LEVEL: "silent" }), store, providers),
+    buildApp(
+      readConfig({
+        LOG_LEVEL: "silent",
+        ENABLE_EVAL_HOOKS: String(enableEvaluationHooks),
+      }),
+      store,
+      providers,
+    ),
   );
 
   return {
