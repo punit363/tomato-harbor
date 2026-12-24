@@ -1,0 +1,67 @@
+name: PR validation
+
+on:
+  pull_request:
+  push:
+    branches: [main, ci/pr-checks]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pr-validation-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    name: PR checks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: pgvector/pgvector:1.0.0-pg17-bookworm
+        env:
+          POSTGRES_USER: tomato
+          POSTGRES_PASSWORD: ci-only-password
+          POSTGRES_DB: tomato_ci
+        ports: [5432:5432]
+        options: >-
+          --health-cmd "pg_isready -U tomato -d tomato_ci"
+          --health-interval 5s --health-timeout 3s --health-retries 12
+    env:
+      CI: "true"
+      NEXT_TELEMETRY_DISABLED: "1"
+      DATABASE_URL: postgresql://tomato:ci-only-password@localhost:5432/tomato_ci
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.4.3"
+      - name: Install frozen dependencies
+        run: bun install --frozen-lockfile
+      - name: Formatting
+        run: bun run format:check
+      - name: Lint
+        run: bun run lint
+      - name: Type checks
+        run: bun run check-types
+      - name: Build
+        run: bun run build
+      - name: Component tests
+        run: bun run test
+      - name: Apply migrations twice
+        if: hashFiles('packages/database/package.json') != ''
+        run: |
+          bun run db:migrate
+          bun run db:migrate
+      - name: PostgreSQL constraints
+        if: hashFiles('packages/database/verification/schema-constraints.sql') != ''
+        env:
+          PG_CONTAINER: ${{ job.services.postgres.id }}
+        run: >-
+          docker exec -i "$PG_CONTAINER" psql -U tomato -d tomato_ci
+          -v ON_ERROR_STOP=1 < packages/database/verification/schema-constraints.sql
