@@ -1,35 +1,74 @@
+import { createServer } from "node:http";
+import { createDatabase, createIdentityStore } from "@tomato/database";
 import { buildApp } from "./app.js";
 import { readConfig } from "./config.js";
 
-async function main() {
+const main = async () => {
   const config = readConfig(process.env);
-  const app = buildApp(config);
+  const database = config.DATABASE_URL
+    ? createDatabase(config.DATABASE_URL)
+    : undefined;
+
+  database?.pool.on("error", () =>
+    console.error("Database connection failure"),
+  );
+
+  const app = buildApp(
+    config,
+    database ? createIdentityStore(database.db) : undefined,
+  );
+  const server = createServer({ requestTimeout: 30_000 }, app);
   let closing = false;
   const shutdown = async () => {
     if (closing) return;
+
     closing = true;
-    const deadline = setTimeout(() => process.exit(1), 10_000);
+    const deadline = setTimeout(() => {
+      server.closeAllConnections();
+      process.exit(1);
+    }, 10_000);
+
     deadline.unref();
     try {
-      await app.close();
+      await new Promise<void>((resolve, reject) =>
+        server.close((error) => (error ? reject(error) : resolve())),
+      );
+
+      await database?.close();
     } catch {
       process.exitCode = 1;
     } finally {
       clearTimeout(deadline);
     }
   };
+
   process.once("SIGINT", () => void shutdown());
+
   process.once("SIGTERM", () => void shutdown());
+
   try {
-    await app.listen({ host: config.GATEWAY_HOST, port: config.GATEWAY_PORT });
+    await new Promise<void>((resolve, reject) => {
+      server.once("error", reject);
+      server.listen(config.GATEWAY_PORT, config.GATEWAY_HOST, () => {
+        server.off("error", reject);
+        resolve();
+      });
+    });
+
+    if (config.LOG_LEVEL !== "silent")
+      console.info(
+        JSON.stringify({
+          event: "gateway_listening",
+          port: config.GATEWAY_PORT,
+        }),
+      );
   } catch {
-    await app.close();
+    await database?.close();
     throw new Error("Gateway could not listen on the configured address");
   }
-}
+};
 
 main().catch((error) => {
-  // Only errors constructed here or in readConfig may reach this boundary.
   console.error(
     error instanceof Error ? error.message : "Gateway startup failed",
   );

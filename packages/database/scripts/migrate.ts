@@ -9,6 +9,7 @@ const diff = [
   "prisma/schema.prisma",
   "--exit-code",
 ];
+
 function run(args: string[]): Promise<void> {
   return new Promise((resolve, reject) => {
     const child = spawn(
@@ -16,14 +17,17 @@ function run(args: string[]): Promise<void> {
       [require.resolve("prisma/build/index.js"), ...args],
       { stdio: "ignore" },
     );
+
     child.once("error", reject);
     child.once("exit", (code) =>
       code === 0 ? resolve() : reject(new Error("Prisma operation failed")),
     );
   });
 }
+
 async function main() {
   if (!process.env.DATABASE_URL) throw new Error("DATABASE_URL is required");
+
   if (process.argv.includes("--baseline")) {
     // Refuse to mark a mismatched or empty database as already migrated.
     await run(diff);
@@ -33,8 +37,10 @@ async function main() {
   } else {
     await run(["migrate", "deploy"]);
   }
+
   console.log("Prisma migration operation completed");
 }
+
 main().catch(() => {
   // Prisma CLI diagnostics may contain database connection details.
   console.error(

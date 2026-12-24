@@ -1,83 +1,38 @@
-import Fastify, { LogController } from "fastify";
-import { randomUUID } from "node:crypto";
-import type {
-  ApiErrorResponse,
-  HealthResponse,
-  ReadinessResponse,
-} from "@tomato/contracts";
+import express, { type Express } from "express";
+import type { IdentityStore } from "@tomato/database";
 import type { GatewayConfig } from "./config.js";
+import { requestContext } from "./middleware/request-context.middleware.js";
+import { createAuthenticationMiddleware } from "./middleware/authentication.middleware.js";
+import {
+  createErrorHandler,
+  notFound,
+} from "./middleware/errors.middleware.js";
+import { createHealthRouter } from "./routes/health.routes.js";
+import { createIdentityRouter } from "./routes/identity.routes.js";
+import { createTeamsRouter } from "./routes/teams.routes.js";
 
-export function buildApp(config: GatewayConfig) {
-  const app = Fastify({
-    bodyLimit: 1_048_576,
-    requestTimeout: 30_000,
-    requestIdHeader: false,
-    genReqId: () => randomUUID(),
-    logController: new LogController({ disableRequestLogging: true }),
-    logger: {
-      level: config.LOG_LEVEL,
-      serializers: {
-        // Do not log URLs, headers, bodies, provider payloads or arbitrary errors.
-        req: () => ({}),
-        res: (response) => ({ statusCode: response.statusCode }),
-        err: () => ({
-          type: "Error",
-          message: "Internal gateway error",
-          stack: "",
-        }),
-      },
-    },
-  });
+export const buildApp = (
+  config: GatewayConfig,
+  store?: IdentityStore,
+): Express => {
+  const app = express();
 
-  app.addHook("onSend", async (request, reply) => {
-    reply.header("x-request-id", request.id);
-  });
+  app.disable("x-powered-by");
+  app.disable("etag");
 
-  app.get("/healthz", async (): Promise<HealthResponse> => ({
-    status: "ok",
-    service: "gateway",
-  }));
-  app.get("/readyz", async (_request, reply) => {
-    // Process liveness is separate from inference readiness.
-    const body: ReadinessResponse = {
-      status: "not_ready",
-      reason: "inference_not_configured",
-    };
-    return reply.code(503).send(body);
-  });
+  app.use(requestContext);
+  app.use(createHealthRouter());
 
-  app.setNotFoundHandler((_request, reply) => {
-    const body: ApiErrorResponse = {
-      error: {
-        message: "Endpoint not found",
-        type: "invalid_request_error",
-        code: "not_found",
-        param: null,
-      },
-    };
-    return reply.code(404).send(body);
-  });
-  app.setErrorHandler((error, request, reply) => {
-    const status =
-      typeof error === "object" &&
-      error !== null &&
-      "statusCode" in error &&
-      typeof error.statusCode === "number" &&
-      error.statusCode >= 400 &&
-      error.statusCode < 500
-        ? error.statusCode
-        : 500;
-    if (status === 500)
-      request.log.error({ event: "request_failed", requestId: request.id });
-    const body: ApiErrorResponse = {
-      error: {
-        message: status === 500 ? "Internal server error" : "Invalid request",
-        type: status === 500 ? "server_error" : "invalid_request_error",
-        code: status === 500 ? "internal_error" : "invalid_request",
-        param: null,
-      },
-    };
-    return reply.code(status).send(body);
-  });
+  // Authentication must run before parsing protected request bodies.
+  app.use("/api/admin", createAuthenticationMiddleware("admin", config, store));
+  app.use("/v1", createAuthenticationMiddleware("team", config, store));
+  app.use(express.json({ limit: 1_048_576 }));
+
+  app.use("/api/admin/teams", createTeamsRouter(store));
+  app.use("/v1", createIdentityRouter());
+
+  app.use(notFound);
+  app.use(createErrorHandler(config));
+
   return app;
-}
+};

@@ -14,8 +14,12 @@ This block is written and re-added by `turbo` before repository-scoped commands 
 ## Task explanations and implementation
 
 - Every time a task starts, explain to the user what the task is, why the change is needed, and how it will be implemented before implementation begins. Cover affected components, interactions, and important tradeoffs. Do not assume this is understood from earlier planning.
+- Obtain explicit user approval before selecting or replacing frameworks, ORMs, databases, queues, external services, or other architectural technologies. Explain the options, tradeoffs, and implementation first. Do not treat an agent-authored plan as approval. Express and Prisma are approved choices.
 - Read the relevant issue, specification, repository instructions, and existing code. Define testable acceptance criteria and reuse existing work.
 - Explain a new workspace's responsibility and consumers before creating it. Add workspaces when needed.
+- Organize code by feature and responsibility so humans can easily find it and follow interactions. Choose boundaries appropriate to each component: HTTP servers, queue workers, agents, and shared packages need different structures. Routes/controllers are an Express example, not a project-wide template. Split growing or mixed-responsibility modules, keep related logic together, and extract shared logic when useful. Avoid rigid folder layouts, arbitrary line limits, and unnecessary layers. Use https://github.com/punit363/perp-cex-v2 as a reference for readability and separation of concerns.
+- PRIORITY: Keep code visually organized. Leave a blank line after each function and variable-declaration group, and between distinct logic blocks, guard clauses, setup, execution, and response/assertion steps. Keep closely related variables together. Apply this consistently in source and tests; do not rewrite generated files.
+- Use arrow functions for new functions and callbacks. Use another form only when required by framework APIs or JavaScript semantics, such as dynamic `this`, constructors, or generators. Existing functions do not need a blanket refactor.
 - Implement small, complete slices. Prioritize mandatory contest functionality before bonuses. Favor maintainable solutions and control provider and agent costs.
 - Work autonomously within agreed scope. Ask when a choice materially changes behavior or risk. Preserve unrelated work, and report unrelated issues unless blocking or trivial to fix.
 
@@ -24,7 +28,8 @@ This block is written and re-added by `turbo` before repository-scoped commands 
 - Use short-lived branches from current main, such as `feat/database-schema` or `fix/budget-settlement`. Inspect local and remote state first; preserve unpublished commits and existing history.
 - Create or reuse one issue per coherent deliverable. Include the problem, scope, acceptance criteria, dependencies, and Notion task link.
 - Commit meaningful increments. Open focused PRs linking their issue and Notion task. Use `Closes #<number>` only when fully resolving the issue.
-- PRs explain what changed, why, checks performed, and limitations. Review diffs and checks before merging. Prefer regular merge commits and follow user instructions for review, merging, and publication.
+- Every PR must have a structured, detailed description in plain language for a reader who has not followed the chat. Explain its purpose and before/after behavior, affected components and how they change, request/data flow where relevant, and key code changes with file or symbol references. Include API/configuration/database impacts, verification evidence, limitations/risks, and issue/Notion links. Use headings, short paragraphs, tables or lists for easy reading. Scale detail to the change without omitting these topics; mark inapplicable items. Keep the description current as scope changes and never overstate test or review coverage.
+- Review diffs and checks before merging. Prefer regular merge commits and follow user instructions for review, merging, and publication.
 - Never add an agent co-author. Regenerate generated artifacts through their tools; follow formatting and changelog conventions.
 
 ## Progress tracking

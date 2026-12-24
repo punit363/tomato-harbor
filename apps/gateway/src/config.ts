@@ -9,6 +9,7 @@ const optionalValue = z
   .string()
   .trim()
   .transform((value) => value || undefined);
+
 const envSchema = z.object({
   NODE_ENV: z
     .enum(["development", "test", "production"])
@@ -22,6 +23,20 @@ const envSchema = z.object({
     .enum(["true", "false"])
     .default("false")
     .transform((value) => value === "true"),
+  DATABASE_URL: z
+    .url()
+    .refine(
+      (value) =>
+        ["postgres:", "postgresql:"].includes(new URL(value).protocol) &&
+        !!new URL(value).hostname,
+    )
+    .optional(),
+  ADMIN_API_KEY: z
+    .string()
+    .trim()
+    .transform((value) => value || undefined)
+    .pipe(z.string().min(32).optional())
+    .optional(),
   OPENAI_API_KEY: optionalValue.optional(),
   GEMINI_API_KEY: optionalValue.optional(),
   OPENAI_MODEL: optionalValue.optional(),
@@ -30,18 +45,21 @@ const envSchema = z.object({
 
 export type GatewayConfig = z.infer<typeof envSchema>;
 
-export function readConfig(
+export const readConfig = (
   env: Record<string, string | undefined>,
-): GatewayConfig {
+): GatewayConfig => {
   const result = envSchema.safeParse(env);
+
   if (!result.success) {
     // Report field names only. Validation diagnostics can contain secret values.
     const fields = [
       ...new Set(result.error.issues.map((issue) => issue.path.join("."))),
     ];
+
     throw new Error(
       `Invalid gateway configuration fields: ${fields.join(", ")}`,
     );
   }
+
   return result.data;
-}
+};
