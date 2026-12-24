@@ -1,3 +1,37 @@
+# Tomato Harbor
+
+AI gateway platform for the AccioJob Scale track. Currently contains the workspace foundation and starter Next.js applications.
+
+## Development
+
+Use Node.js 24+ and Bun 1.4.3. Run these commands from the repository root.
+
+```sh
+bun install --frozen-lockfile
+bun run check-types
+bun run lint
+bun run format:check
+bun run dev
+```
+
+Run `bun run format` to apply formatting. ESLint reports errors with zero warnings allowed. Strict TypeScript checking is inherited from `@repo/typescript-config` by the apps and UI package.
+
+## Workspace dependencies
+
+The `web` and `docs` apps depend on `@repo/ui`. Both import `Button` from `@repo/ui/button`. Internal dependencies use Bun's `workspace:*` protocol so installation resolves them locally. Package exports expose UI source files, which the Next.js apps compile. The `check-types` command checks these imports and component props in both consumers.
+
+Add dependencies to the workspace that uses them. Contracts, providers and the gateway have not been created yet, so the root does not declare them. Repository-wide development tools live at the root.
+
+ESLint uses `typescript-eslint` with the TypeScript 6 compatibility API scoped to `packages/eslint-config`. Application compilation remains on TypeScript 7. This follows Microsoft's side-by-side guidance at https://devblogs.microsoft.com/typescript/announcing-typescript-7-0/#running-side-by-side-with-typescript-6.0.
+
+## Environment
+
+`.env.example` documents planned server-side settings without real credentials. These services and their environment loader are not implemented yet. Local `.env` files, including nested variants, are ignored by Git. The example file is intentionally trackable. Keep provider and administrator keys server-side and never use a `NEXT_PUBLIC_` prefix for secrets.
+
+---
+
+## Starter documentation
+
 # Turborepo starter
 
 This Turborepo starter is maintained by the Turborepo core team.
