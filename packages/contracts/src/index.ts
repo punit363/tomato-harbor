@@ -1,0 +1,19 @@
+/** Operational responses shared with future control-plane consumers. */
+export interface HealthResponse {
+  status: "ok";
+  service: "gateway";
+}
+
+export interface ReadinessResponse {
+  status: "not_ready";
+  reason: "inference_not_configured";
+}
+
+export interface ApiErrorResponse {
+  error: {
+    message: string;
+    type: "invalid_request_error" | "server_error";
+    code: string;
+    param: string | null;
+  };
+}

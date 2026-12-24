@@ -1,6 +1,6 @@
 # Tomato Harbor
 
-AI gateway platform for the AccioJob Scale track. Currently contains the workspace foundation and starter Next.js applications.
+AI gateway platform for the AccioJob Scale track. Contains the workspace foundation, starter Next.js applications and the initial gateway process.
 
 ## Development
 
@@ -16,17 +16,31 @@ bun run dev
 
 Run `bun run format` to apply formatting. ESLint reports errors with zero warnings allowed. Strict TypeScript checking is inherited from `@repo/typescript-config` by the apps and UI package.
 
+## Gateway
+
+Run `bun run dev:gateway` from the root to build shared contracts and launch the gateway with file watching. The default address is `http://127.0.0.1:4000`. `GATEWAY_HOST`, `GATEWAY_PORT` and `LOG_LEVEL` override startup settings. `ENABLE_EVAL_HOOKS` accepts only `true` or `false` and defaults to `false`.
+
+- `GET /healthz` returns process liveness.
+- `GET /readyz` returns HTTP 503 until inference and its required dependencies are implemented.
+- Unimplemented endpoints return a generic OpenAI-style error envelope.
+
+There is no chat completion endpoint, authentication or provider integration yet. A successful liveness response does not establish readiness for inference. Provider credentials are optional during this foundation stage and never sent to clients.
+
+`bun run test` executes gateway configuration and in-process HTTP component tests without opening a port or calling external services. No cross-service end-to-end tests have been run.
+
+To build only the gateway and its dependencies, use `bun run build --filter=@tomato/gateway`. After building, run `bun run --cwd apps/gateway start` to use the compiled Node.js entry point.
+
 ## Workspace dependencies
 
 The `web` and `docs` apps depend on `@repo/ui`. Both import `Button` from `@repo/ui/button`. Internal dependencies use Bun's `workspace:*` protocol so installation resolves them locally. Package exports expose UI source files, which the Next.js apps compile. The `check-types` command checks these imports and component props in both consumers.
 
-Add dependencies to the workspace that uses them. Contracts, providers and the gateway have not been created yet, so the root does not declare them. Repository-wide development tools live at the root.
+Add dependencies to the workspace that uses them. The gateway consumes compiled operational types from `@tomato/contracts`. Provider adapters will live inside the gateway when implemented. Repository-wide development tools live at the root.
 
 ESLint uses `typescript-eslint` with the TypeScript 6 compatibility API scoped to `packages/eslint-config`. Application compilation remains on TypeScript 7. This follows Microsoft's side-by-side guidance at https://devblogs.microsoft.com/typescript/announcing-typescript-7-0/#running-side-by-side-with-typescript-6.0.
 
 ## Environment
 
-`.env.example` documents planned server-side settings without real credentials. These services and their environment loader are not implemented yet. Local `.env` files, including nested variants, are ignored by Git. The example file is intentionally trackable. Keep provider and administrator keys server-side and never use a `NEXT_PUBLIC_` prefix for secrets.
+`.env.example` documents planned server-side settings without real credentials. Gateway dev/start commands load the root `.env` when present, with inherited environment variables taking precedence. Database and inference settings are reserved for later integration. Local `.env` files, including nested variants, are ignored by Git. The example file is intentionally trackable. Keep provider and administrator keys server-side and never use a `NEXT_PUBLIC_` prefix for secrets.
 
 ---
 

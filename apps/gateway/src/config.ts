@@ -1,0 +1,47 @@
+import { z } from "zod";
+
+const port = z
+  .string()
+  .regex(/^\d+$/)
+  .transform(Number)
+  .pipe(z.number().int().min(1).max(65535));
+const optionalValue = z
+  .string()
+  .trim()
+  .transform((value) => value || undefined);
+const envSchema = z.object({
+  NODE_ENV: z
+    .enum(["development", "test", "production"])
+    .default("development"),
+  GATEWAY_HOST: z.string().trim().min(1).default("127.0.0.1"),
+  GATEWAY_PORT: port.default(4000),
+  LOG_LEVEL: z
+    .enum(["silent", "fatal", "error", "warn", "info", "debug", "trace"])
+    .default("info"),
+  ENABLE_EVAL_HOOKS: z
+    .enum(["true", "false"])
+    .default("false")
+    .transform((value) => value === "true"),
+  OPENAI_API_KEY: optionalValue.optional(),
+  GEMINI_API_KEY: optionalValue.optional(),
+  OPENAI_MODEL: optionalValue.optional(),
+  GEMINI_MODEL: optionalValue.optional(),
+});
+
+export type GatewayConfig = z.infer<typeof envSchema>;
+
+export function readConfig(
+  env: Record<string, string | undefined>,
+): GatewayConfig {
+  const result = envSchema.safeParse(env);
+  if (!result.success) {
+    // Report field names only. Validation diagnostics can contain secret values.
+    const fields = [
+      ...new Set(result.error.issues.map((issue) => issue.path.join("."))),
+    ];
+    throw new Error(
+      `Invalid gateway configuration fields: ${fields.join(", ")}`,
+    );
+  }
+  return result.data;
+}
