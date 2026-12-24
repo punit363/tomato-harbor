@@ -85,7 +85,7 @@ Run `bun run dev:gateway` from the root to build shared contracts and launch the
 
 There is no chat completion endpoint or provider integration yet. Team authentication is implemented below. A successful liveness response does not establish readiness for inference. Provider credentials are optional during this foundation stage and never sent to clients.
 
-`bun run test` executes gateway configuration and isolated single-service HTTP component tests against an ephemeral localhost port or calling external services. No cross-service end-to-end tests have been run.
+`bun run test` executes gateway configuration and isolated single-service HTTP component tests against an ephemeral localhost port with an injected fake identity store. External services are not called. No cross-service end-to-end tests have been run.
 
 To build only the gateway and its dependencies, use `bun run build --filter=@tomato/gateway`. After building, run `bun run --cwd apps/gateway start` to use the compiled Node.js entry point.
 
