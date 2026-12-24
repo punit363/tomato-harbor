@@ -26,9 +26,9 @@ export interface IdentityStore {
   revokeKey(teamId: string, keyId: string): Promise<boolean>;
 }
 type Database = ReturnType<typeof createDatabase>["db"];
-export function createIdentityStore(db: Database): IdentityStore {
+export const createIdentityStore = (db: Database): IdentityStore => {
   return {
-    async authenticate(digest) {
+    authenticate: async (digest) => {
       const key = await db.apiKey.findFirst({
         where: { digest, revokedAt: null, team: { active: true } },
         select: { id: true, teamId: true, rpm: true },
@@ -38,7 +38,7 @@ export function createIdentityStore(db: Database): IdentityStore {
         ? { keyId: key.id, teamId: key.teamId, rpm: key.rpm }
         : undefined;
     },
-    async createTeam(name, key) {
+    createTeam: async (name, key) => {
       const team = await db.team.create({
         data: { name, keys: { create: key } },
         select: { id: true, keys: { select: { id: true } } },
@@ -46,7 +46,7 @@ export function createIdentityStore(db: Database): IdentityStore {
 
       return { teamId: team.id, keyId: team.keys[0]!.id };
     },
-    async issueKey(teamId, key) {
+    issueKey: async (teamId, key) => {
       return db.$transaction(async (tx) => {
         const teams = await tx.$queryRaw<
           { id: string }[]
@@ -62,7 +62,7 @@ export function createIdentityStore(db: Database): IdentityStore {
         return created.id;
       });
     },
-    async rotateKey(teamId, keyId, key) {
+    rotateKey: async (teamId, keyId, key) => {
       return db.$transaction(async (tx) => {
         const teams = await tx.$queryRaw<
           { id: string }[]
@@ -85,12 +85,13 @@ export function createIdentityStore(db: Database): IdentityStore {
         return created.id;
       });
     },
-    async revokeKey(teamId, keyId) {
+    revokeKey: async (teamId, keyId) => {
       await db.apiKey.updateMany({
         where: { id: keyId, teamId, revokedAt: null },
         data: { revokedAt: new Date() },
       });
+
       return (await db.apiKey.count({ where: { id: keyId, teamId } })) > 0;
     },
   };
-}
+};

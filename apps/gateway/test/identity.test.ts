@@ -19,22 +19,22 @@ const fixture = () => {
   };
 
   const store: IdentityStore = {
-    async authenticate(digest) {
+    authenticate: async (digest) => {
       const key = keys.get(digest);
 
       return key && !key.revoked && !inactive.has(key.teamId)
         ? { teamId: key.teamId, keyId: key.keyId, rpm: key.rpm }
         : undefined;
     },
-    async createTeam(_name, key) {
+    createTeam: async (_name, key) => {
       const teamId = randomUUID();
 
       return { teamId, keyId: put(teamId, key) };
     },
-    async issueKey(teamId, key) {
+    issueKey: async (teamId, key) => {
       return put(teamId, key);
     },
-    async revokeKey(teamId, keyId) {
+    revokeKey: async (teamId, keyId) => {
       const key = [...keys.values()].find(
         (k) => k.keyId === keyId && k.teamId === teamId,
       );
@@ -44,7 +44,7 @@ const fixture = () => {
       key.revoked = true;
       return true;
     },
-    async rotateKey(teamId, keyId, key) {
+    rotateKey: async (teamId, keyId, key) => {
       const old = [...keys.values()].find(
         (k) => k.keyId === keyId && k.teamId === teamId && !k.revoked,
       );
@@ -90,10 +90,12 @@ test("team lifecycle, revocation, rotation and tenant isolation", async (t) => {
   });
 
   assert.equal(created.statusCode, 201);
+
   const first = created.json();
 
   assert.ok(!JSON.stringify([...f.keys.values()]).includes(first.api_key));
   assert.equal(created.headers["cache-control"], "no-store");
+
   const additional = await client.request({
     method: "POST",
     url: `/api/admin/teams/${first.teamId}/keys`,
@@ -128,12 +130,16 @@ test("team lifecycle, revocation, rotation and tenant isolation", async (t) => {
     (await client.request({ url: "/v1/auth/me", headers })).statusCode,
     401,
   );
+
   f.inactive.add(first.teamId);
+
   assert.equal(
     (await client.request({ url: "/v1/auth/me", headers: auth })).statusCode,
     401,
   );
+
   f.inactive.clear();
+
   assert.equal(
     (
       await client.request({
@@ -144,6 +150,7 @@ test("team lifecycle, revocation, rotation and tenant isolation", async (t) => {
     ).statusCode,
     404,
   );
+
   const rotated = await client.request({
     method: "POST",
     url: `/api/admin/teams/${first.teamId}/keys/${first.keyId}/rotate`,
@@ -156,6 +163,7 @@ test("team lifecycle, revocation, rotation and tenant isolation", async (t) => {
     (await client.request({ url: "/v1/auth/me", headers: auth })).statusCode,
     401,
   );
+
   const second = rotated.json();
   const auth2 = { authorization: `Bearer ${second.api_key}` };
 
@@ -216,6 +224,7 @@ test("invalid credentials and unavailable storage fail closed", async (t) => {
 
   assert.equal(res.statusCode, 503);
   assert.ok(!res.body.includes("private"));
+
   const bad = await client.request({
     method: "POST",
     url: "/api/admin/teams",
