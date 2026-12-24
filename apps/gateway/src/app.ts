@@ -5,9 +5,11 @@ import type {
   HealthResponse,
   ReadinessResponse,
 } from "@tomato/contracts";
+import type { IdentityStore } from "@tomato/database";
+import { registerIdentity } from "./identity.js";
 import type { GatewayConfig } from "./config.js";
 
-export function buildApp(config: GatewayConfig) {
+export function buildApp(config: GatewayConfig, store?: IdentityStore) {
   const app = Fastify({
     bodyLimit: 1_048_576,
     requestTimeout: 30_000,
@@ -45,6 +47,8 @@ export function buildApp(config: GatewayConfig) {
     };
     return reply.code(503).send(body);
   });
+
+  registerIdentity(app, config, store);
 
   app.setNotFoundHandler((_request, reply) => {
     const body: ApiErrorResponse = {

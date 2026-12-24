@@ -12,7 +12,7 @@ export interface ReadinessResponse {
 export interface ApiErrorResponse {
   error: {
     message: string;
-    type: "invalid_request_error" | "server_error";
+    type: "invalid_request_error" | "authentication_error" | "server_error";
     code: string;
     param: string | null;
   };

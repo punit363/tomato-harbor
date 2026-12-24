@@ -1,9 +1,22 @@
+import { createDatabase, createIdentityStore } from "@tomato/database";
 import { buildApp } from "./app.js";
 import { readConfig } from "./config.js";
 
 async function main() {
   const config = readConfig(process.env);
-  const app = buildApp(config);
+  const database = config.DATABASE_URL
+    ? createDatabase(config.DATABASE_URL)
+    : undefined;
+  database?.pool.on("error", () =>
+    console.error("Database connection failure"),
+  );
+  const app = buildApp(
+    config,
+    database ? createIdentityStore(database.db) : undefined,
+  );
+  app.addHook("onClose", async () => {
+    await database?.close();
+  });
   let closing = false;
   const shutdown = async () => {
     if (closing) return;

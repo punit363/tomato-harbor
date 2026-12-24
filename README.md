@@ -32,7 +32,7 @@ Image references follow the [pgvector Docker documentation](https://github.com/p
 
 ## Database schema and migrations
 
-`@tomato/database` uses Prisma ORM with the PostgreSQL adapter and an explicit `createDatabase(connectionString)` factory. Consumers receive `db` (Prisma Client), `pool` and `close()`. Importing this package neither reads credentials nor opens connections. Gateway authentication is being adapted separately.
+`@tomato/database` uses Prisma ORM with the PostgreSQL adapter and an explicit `createDatabase(connectionString)` factory. Consumers receive `db` (Prisma Client), `pool` and `close()`. Importing this package neither reads credentials nor opens connections. The gateway uses the Prisma-backed identity store for authentication.
 
 Models in `packages/database/prisma/schema.prisma` map to the existing `teams` and `api_keys` tables. Keys store unique digests and display prefixes. RPM defaults to 60, zero blocks requests, and null represents unlimited. Revocation uses a timestamp, and deleting a team with keys is restricted.
 
@@ -54,6 +54,25 @@ The database component verification uses synthetic fixtures that are rolled back
 docker-compose -f compose.dev.yaml exec -T postgres psql -U tomato -d tomato -v ON_ERROR_STOP=1 < packages/database/verification/schema-constraints.sql
 ```
 
+## Team authentication
+
+The gateway now reads `DATABASE_URL` and `ADMIN_API_KEY`. The administrator key must be at least 32 characters when configured. Blank leaves administration disabled. Use a separate random administrator secret; never reuse team/provider keys. Keep the gateway on localhost until HTTPS is configured.
+
+Administrator endpoints require `Authorization: Bearer <ADMIN_API_KEY>`.
+
+| Endpoint                                         | Behavior                                                    |
+| ------------------------------------------------ | ----------------------------------------------------------- |
+| POST /api/admin/teams                            | Create a team and its first key using name and optional rpm |
+| POST /api/admin/teams/:teamId/keys               | Issue another key using optional name and rpm               |
+| POST /api/admin/teams/:teamId/keys/:keyId/rotate | Atomically revoke and replace a key                         |
+| DELETE /api/admin/teams/:teamId/keys/:keyId      | Revoke a team-scoped key                                    |
+
+Creation and rotation return `api_key` exactly once. Save it securely. Only its SHA-256 digest and display prefix are persisted. Rotation accepts the replacement key's name and rpm explicitly; omitted values use Default and 60. Revocation is idempotent for an existing key. A key belonging to another team returns 404. These provisioning routes live in the gateway temporarily and will move behind the control plane as it is implemented.
+
+Team keys authenticate `GET /v1/auth/me`, returning only teamId, keyId and rpm. Future versioned inference endpoints use the same authentication hook. Each request checks the database, rejecting revoked keys and inactive teams without a credential cache. Admin and inference credentials have separate purposes. Authentication storage failures return 503, and malformed or unknown credentials return 401. Responses are not cacheable, and raw authorization headers are not logged.
+
+Readiness remains 503 until provider integration exists. RPM is stored but enforcement belongs to the rate-limit milestone. Tests exercise the gateway using an injected in-memory identity store; no live gateway-to-database end-to-end test has been run.
+
 ## Gateway
 
 Run `bun run dev:gateway` from the root to build shared contracts and launch the gateway with file watching. The default address is `http://127.0.0.1:4000`. `GATEWAY_HOST`, `GATEWAY_PORT` and `LOG_LEVEL` override startup settings. `ENABLE_EVAL_HOOKS` accepts only `true` or `false` and defaults to `false`.
@@ -62,7 +81,7 @@ Run `bun run dev:gateway` from the root to build shared contracts and launch the
 - `GET /readyz` returns HTTP 503 until inference and its required dependencies are implemented.
 - Unimplemented endpoints return a generic OpenAI-style error envelope.
 
-There is no chat completion endpoint, authentication or provider integration yet. A successful liveness response does not establish readiness for inference. Provider credentials are optional during this foundation stage and never sent to clients.
+There is no chat completion endpoint or provider integration yet. Team authentication is implemented below. A successful liveness response does not establish readiness for inference. Provider credentials are optional during this foundation stage and never sent to clients.
 
 `bun run test` executes gateway configuration and in-process HTTP component tests without opening a port or calling external services. No cross-service end-to-end tests have been run.
 

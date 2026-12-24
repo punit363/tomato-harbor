@@ -26,3 +26,10 @@ export function createDatabase(connectionString: string) {
     },
   };
 }
+
+export {
+  createIdentityStore,
+  type IdentityStore,
+  type Identity,
+  type KeyMaterial,
+} from "./identity.js";

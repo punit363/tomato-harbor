@@ -26,7 +26,9 @@
         "OPENAI_API_KEY",
         "GEMINI_API_KEY",
         "OPENAI_MODEL",
-        "GEMINI_MODEL"
+        "GEMINI_MODEL",
+        "DATABASE_URL",
+        "ADMIN_API_KEY"
       ]
     },
     "test": {
@@ -36,6 +38,9 @@
     "db:migrate": {
       "cache": false,
       "env": ["DATABASE_URL"]
+    },
+    "generate": {
+      "outputs": ["src/generated/**"]
     }
   }
 }

@@ -2,10 +2,11 @@
   "extends": ["//"],
   "tasks": {
     "build": {
-      "outputs": ["dist/**", "src/generated/**"]
+      "dependsOn": ["^build", "generate"],
+      "outputs": ["dist/**"]
     },
     "check-types": {
-      "outputs": ["src/generated/**"]
+      "dependsOn": ["^check-types", "^build", "generate"]
     }
   }
 }

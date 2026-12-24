@@ -7,14 +7,15 @@
     "dev": "node --env-file-if-exists=../../.env --import tsx --watch src/index.ts",
     "build": "tsc",
     "start": "node --env-file-if-exists=../../.env dist/index.js",
-    "check-types": "tsc --noEmit",
+    "check-types": "tsc --project tsconfig.check.json",
     "lint": "eslint . --max-warnings 0",
     "test": "tsx --test test/*.test.ts"
   },
   "dependencies": {
     "@tomato/contracts": "workspace:*",
     "fastify": "^5.0.0",
-    "zod": "^4.0.0"
+    "zod": "^4.0.0",
+    "@tomato/database": "workspace:*"
   },
   "devDependencies": {
     "@repo/eslint-config": "workspace:*",

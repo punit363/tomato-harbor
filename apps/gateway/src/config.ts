@@ -22,6 +22,20 @@ const envSchema = z.object({
     .enum(["true", "false"])
     .default("false")
     .transform((value) => value === "true"),
+  DATABASE_URL: z
+    .url()
+    .refine(
+      (value) =>
+        ["postgres:", "postgresql:"].includes(new URL(value).protocol) &&
+        !!new URL(value).hostname,
+    )
+    .optional(),
+  ADMIN_API_KEY: z
+    .string()
+    .trim()
+    .transform((value) => value || undefined)
+    .pipe(z.string().min(32).optional())
+    .optional(),
   OPENAI_API_KEY: optionalValue.optional(),
   GEMINI_API_KEY: optionalValue.optional(),
   OPENAI_MODEL: optionalValue.optional(),
