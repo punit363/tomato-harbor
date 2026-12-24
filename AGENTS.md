@@ -14,8 +14,11 @@ This block is written and re-added by `turbo` before repository-scoped commands 
 ## Task explanations and implementation
 
 - Every time a task starts, explain to the user what the task is, why the change is needed, and how it will be implemented before implementation begins. Cover affected components, interactions, and important tradeoffs. Do not assume this is understood from earlier planning.
+- Obtain explicit user approval before selecting or replacing frameworks, ORMs, databases, queues, external services, or other architectural technologies. Explain the options, tradeoffs, and implementation first. Do not treat an agent-authored plan as approval. Express and Prisma are approved choices.
 - Read the relevant issue, specification, repository instructions, and existing code. Define testable acceptance criteria and reuse existing work.
 - Explain a new workspace's responsibility and consumers before creating it. Add workspaces when needed.
+- PRIORITY: Keep code visually organized. Leave a blank line after each function and variable-declaration group, and between distinct logic blocks, guard clauses, setup, execution, and response/assertion steps. Keep closely related variables together. Apply this consistently in source and tests; do not rewrite generated files.
+- Use arrow functions for new functions and callbacks. Use another form only when required by framework APIs or JavaScript semantics, such as dynamic `this`, constructors, or generators. Existing functions do not need a blanket refactor.
 - Implement small, complete slices. Prioritize mandatory contest functionality before bonuses. Favor maintainable solutions and control provider and agent costs.
 - Work autonomously within agreed scope. Ask when a choice materially changes behavior or risk. Preserve unrelated work, and report unrelated issues unless blocking or trivial to fix.
 

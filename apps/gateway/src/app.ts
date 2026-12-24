@@ -1,4 +1,4 @@
-import Fastify, { LogController } from "fastify";
+import express, { type ErrorRequestHandler, type Express } from "express";
 import { randomUUID } from "node:crypto";
 import type {
   ApiErrorResponse,
@@ -9,48 +9,38 @@ import type { IdentityStore } from "@tomato/database";
 import { registerIdentity } from "./identity.js";
 import type { GatewayConfig } from "./config.js";
 
-export function buildApp(config: GatewayConfig, store?: IdentityStore) {
-  const app = Fastify({
-    bodyLimit: 1_048_576,
-    requestTimeout: 30_000,
-    requestIdHeader: false,
-    genReqId: () => randomUUID(),
-    logController: new LogController({ disableRequestLogging: true }),
-    logger: {
-      level: config.LOG_LEVEL,
-      serializers: {
-        // Do not log URLs, headers, bodies, provider payloads or arbitrary errors.
-        req: () => ({}),
-        res: (response) => ({ statusCode: response.statusCode }),
-        err: () => ({
-          type: "Error",
-          message: "Internal gateway error",
-          stack: "",
-        }),
-      },
-    },
+export const buildApp = (
+  config: GatewayConfig,
+  store?: IdentityStore,
+): Express => {
+  const app = express();
+
+  app.disable("x-powered-by");
+  app.disable("etag");
+  app.use((request, reply, next) => {
+    request.requestId = randomUUID();
+    request.identity = null;
+    reply.setHeader("x-request-id", request.requestId);
+    next();
   });
 
-  app.addHook("onSend", async (request, reply) => {
-    reply.header("x-request-id", request.id);
+  app.get("/healthz", (_request, reply) => {
+    const body: HealthResponse = { status: "ok", service: "gateway" };
+
+    reply.json(body);
   });
 
-  app.get("/healthz", async (): Promise<HealthResponse> => ({
-    status: "ok",
-    service: "gateway",
-  }));
-  app.get("/readyz", async (_request, reply) => {
-    // Process liveness is separate from inference readiness.
+  app.get("/readyz", (_request, reply) => {
     const body: ReadinessResponse = {
       status: "not_ready",
       reason: "inference_not_configured",
     };
-    return reply.code(503).send(body);
+
+    reply.status(503).json(body);
   });
 
   registerIdentity(app, config, store);
-
-  app.setNotFoundHandler((_request, reply) => {
+  app.use((_request, reply) => {
     const body: ApiErrorResponse = {
       error: {
         message: "Endpoint not found",
@@ -59,20 +49,46 @@ export function buildApp(config: GatewayConfig, store?: IdentityStore) {
         param: null,
       },
     };
-    return reply.code(404).send(body);
+
+    reply.status(404).json(body);
   });
-  app.setErrorHandler((error, request, reply) => {
+
+  const errorHandler: ErrorRequestHandler = (
+    error: unknown,
+    request,
+    reply,
+    next,
+  ) => {
+    if (reply.headersSent) {
+      next(error);
+      return;
+    }
+
+    const candidate =
+      typeof error === "object" && error !== null
+        ? "statusCode" in error
+          ? error.statusCode
+          : "status" in error
+            ? error.status
+            : undefined
+        : undefined;
     const status =
-      typeof error === "object" &&
-      error !== null &&
-      "statusCode" in error &&
-      typeof error.statusCode === "number" &&
-      error.statusCode >= 400 &&
-      error.statusCode < 500
-        ? error.statusCode
+      typeof candidate === "number" &&
+      Number.isInteger(candidate) &&
+      candidate >= 400 &&
+      candidate < 500
+        ? candidate
         : 500;
-    if (status === 500)
-      request.log.error({ event: "request_failed", requestId: request.id });
+
+    // No automatic request logging, raw URLs, bodies, headers, or driver errors.
+    if (status === 500 && config.LOG_LEVEL !== "silent")
+      console.error(
+        JSON.stringify({
+          event: "request_failed",
+          requestId: request.requestId,
+        }),
+      );
+
     const body: ApiErrorResponse = {
       error: {
         message: status === 500 ? "Internal server error" : "Invalid request",
@@ -81,7 +97,10 @@ export function buildApp(config: GatewayConfig, store?: IdentityStore) {
         param: null,
       },
     };
-    return reply.code(status).send(body);
-  });
+
+    reply.status(status).json(body);
+  };
+
+  app.use(errorHandler);
   return app;
-}
+};

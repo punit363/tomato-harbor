@@ -9,6 +9,7 @@ const optionalValue = z
   .string()
   .trim()
   .transform((value) => value || undefined);
+
 const envSchema = z.object({
   NODE_ENV: z
     .enum(["development", "test", "production"])
@@ -44,18 +45,21 @@ const envSchema = z.object({
 
 export type GatewayConfig = z.infer<typeof envSchema>;
 
-export function readConfig(
+export const readConfig = (
   env: Record<string, string | undefined>,
-): GatewayConfig {
+): GatewayConfig => {
   const result = envSchema.safeParse(env);
+
   if (!result.success) {
     // Report field names only. Validation diagnostics can contain secret values.
     const fields = [
       ...new Set(result.error.issues.map((issue) => issue.path.join("."))),
     ];
+
     throw new Error(
       `Invalid gateway configuration fields: ${fields.join(", ")}`,
     );
   }
+
   return result.data;
-}
+};

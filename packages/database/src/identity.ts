@@ -33,6 +33,7 @@ export function createIdentityStore(db: Database): IdentityStore {
         where: { digest, revokedAt: null, team: { active: true } },
         select: { id: true, teamId: true, rpm: true },
       });
+
       return key
         ? { keyId: key.id, teamId: key.teamId, rpm: key.rpm }
         : undefined;
@@ -42,6 +43,7 @@ export function createIdentityStore(db: Database): IdentityStore {
         data: { name, keys: { create: key } },
         select: { id: true, keys: { select: { id: true } } },
       });
+
       return { teamId: team.id, keyId: team.keys[0]!.id };
     },
     async issueKey(teamId, key) {
@@ -49,11 +51,14 @@ export function createIdentityStore(db: Database): IdentityStore {
         const teams = await tx.$queryRaw<
           { id: string }[]
         >`SELECT id FROM teams WHERE id = ${teamId}::uuid AND active = true FOR UPDATE`;
+
         if (!teams.length) return undefined;
+
         const created = await tx.apiKey.create({
           data: { ...key, teamId },
           select: { id: true },
         });
+
         return created.id;
       });
     },
@@ -62,16 +67,21 @@ export function createIdentityStore(db: Database): IdentityStore {
         const teams = await tx.$queryRaw<
           { id: string }[]
         >`SELECT id FROM teams WHERE id = ${teamId}::uuid AND active = true FOR UPDATE`;
+
         if (!teams.length) return undefined;
+
         const changed = await tx.apiKey.updateMany({
           where: { id: keyId, teamId, revokedAt: null },
           data: { revokedAt: new Date() },
         });
+
         if (!changed.count) return undefined;
+
         const created = await tx.apiKey.create({
           data: { ...key, teamId },
           select: { id: true },
         });
+
         return created.id;
       });
     },

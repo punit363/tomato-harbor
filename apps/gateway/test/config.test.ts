@@ -4,6 +4,7 @@ import { readConfig } from "../src/config.js";
 
 test("safe defaults require no provider credentials", () => {
   const config = readConfig({});
+
   assert.equal(config.GATEWAY_PORT, 4000);
   assert.equal(config.GATEWAY_HOST, "127.0.0.1");
   assert.equal(config.ENABLE_EVAL_HOOKS, false);

@@ -71,9 +71,11 @@ Creation and rotation return `api_key` exactly once. Save it securely. Only its 
 
 Team keys authenticate `GET /v1/auth/me`, returning only teamId, keyId and rpm. Future versioned inference endpoints use the same authentication hook. Each request checks the database, rejecting revoked keys and inactive teams without a credential cache. Admin and inference credentials have separate purposes. Authentication storage failures return 503, and malformed or unknown credentials return 401. Responses are not cacheable, and raw authorization headers are not logged.
 
-Readiness remains 503 until provider integration exists. RPM is stored but enforcement belongs to the rate-limit milestone. Tests exercise the gateway using an injected in-memory identity store; no live gateway-to-database end-to-end test has been run.
+Readiness remains 503 until provider integration exists. RPM is stored but enforcement belongs to the rate-limit milestone. Tests exercise the Express gateway using an injected in-memory identity store; no live gateway-to-database end-to-end test has been run.
 
 ## Gateway
+
+The HTTP framework is Express, as selected by the user. Middleware attaches request IDs, authenticates before JSON parsing, and sanitizes errors. Node HTTP owns listening, timeouts and graceful shutdown. Prisma is the approved ORM.
 
 Run `bun run dev:gateway` from the root to build shared contracts and launch the gateway with file watching. The default address is `http://127.0.0.1:4000`. `GATEWAY_HOST`, `GATEWAY_PORT` and `LOG_LEVEL` override startup settings. `ENABLE_EVAL_HOOKS` accepts only `true` or `false` and defaults to `false`.
 
@@ -83,7 +85,7 @@ Run `bun run dev:gateway` from the root to build shared contracts and launch the
 
 There is no chat completion endpoint or provider integration yet. Team authentication is implemented below. A successful liveness response does not establish readiness for inference. Provider credentials are optional during this foundation stage and never sent to clients.
 
-`bun run test` executes gateway configuration and in-process HTTP component tests without opening a port or calling external services. No cross-service end-to-end tests have been run.
+`bun run test` executes gateway configuration and isolated single-service HTTP component tests against an ephemeral localhost port or calling external services. No cross-service end-to-end tests have been run.
 
 To build only the gateway and its dependencies, use `bun run build --filter=@tomato/gateway`. After building, run `bun run --cwd apps/gateway start` to use the compiled Node.js entry point.
 

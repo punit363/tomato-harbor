@@ -13,9 +13,9 @@
   },
   "dependencies": {
     "@tomato/contracts": "workspace:*",
-    "fastify": "^5.0.0",
     "zod": "^4.0.0",
-    "@tomato/database": "workspace:*"
+    "@tomato/database": "workspace:*",
+    "express": "^5.0.0"
   },
   "devDependencies": {
     "@repo/eslint-config": "workspace:*",
@@ -24,6 +24,8 @@
     "eslint": "10.9.1",
     "typescript": "7.1.2",
     "globals": "17.12.0",
-    "tsx": "^4.0.0"
+    "tsx": "^4.0.0",
+    "@types/express": "^5.0.0",
+    "@types/express-serve-static-core": "^5.0.0"
   }
 }

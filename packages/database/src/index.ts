@@ -6,17 +6,20 @@ export type { Team, ApiKey } from "./generated/prisma/client.js";
 export function createDatabase(connectionString: string) {
   try {
     const url = new URL(connectionString);
+
     if (!["postgres:", "postgresql:"].includes(url.protocol) || !url.hostname)
       throw new Error();
   } catch {
     throw new Error("DATABASE_URL must be a PostgreSQL connection URL");
   }
+
   const pool = new Pool({
     connectionString,
     max: 10,
     connectionTimeoutMillis: 5_000,
   });
   const db = new PrismaClient({ adapter: new PrismaPg(pool) });
+
   return {
     db,
     pool,
