@@ -89,17 +89,36 @@ Run `bun run dev:gateway` from the root to build shared contracts and launch the
 - `GET /readyz` returns HTTP 503 until inference and its required dependencies are implemented.
 - Unimplemented endpoints return a generic OpenAI-style error envelope.
 
-There is no chat completion endpoint or provider integration yet. Team authentication is implemented below. A successful liveness response does not establish readiness for inference. Provider credentials are optional during this foundation stage and never sent to clients.
+There is no chat completion endpoint yet. The OpenAI adapter is implemented as an internal component; routing and HTTP inference wiring are pending. Team authentication is implemented above. A successful liveness response does not establish readiness for inference. Provider credentials are optional during this foundation stage and never sent to clients.
 
 `bun run test` executes gateway configuration and isolated single-service HTTP component tests against an ephemeral localhost port with an injected fake identity store. External services are not called. No cross-service end-to-end tests have been run.
 
 To build only the gateway and its dependencies, use `bun run build --filter=@tomato/gateway`. After building, run `bun run --cwd apps/gateway start` to use the compiled Node.js entry point.
 
+## OpenAI provider adapter (task 1.07)
+
+`apps/gateway/src/providers/openai.provider.ts` uses the user-approved official OpenAI TypeScript SDK. It implements the internal `LLMProvider` contract with `complete(request, signal?)` and `stream(request, signal?)`. Requests, completions and chunks reuse the SDK's OpenAI-compatible wire types. This keeps tool-call IDs, partial arguments, model metadata and usage details intact for routing and accounting consumers.
+
+`createConfiguredOpenAIProvider(config)` returns a provider only when both `OPENAI_API_KEY` and `OPENAI_MODEL` are present. It does not make a network call. No model is selected automatically: configure one after checking account access. Importing the module does not read environment variables or instantiate a client.
+
+The future request flow is authenticated chat controller → routing/service layer → provider adapter → OpenAI SDK → OpenAI. This task implements the adapter only. It does not change Express routes, readiness, authentication or database schemas. Gemini, fallback, guardrails and budget enforcement belong to subsequent tasks.
+
+Adapter behavior:
+
+- The upstream URL is fixed to `https://api.openai.com/v1`, preventing an SDK environment override from redirecting provider credentials.
+- SDK logging is disabled. Upstream errors become a sanitized `ProviderError` containing a code, retryability, optional HTTP status and parsed Retry-After delay. Raw error messages, response bodies and causes are discarded.
+- SDK retries are disabled. Later gateway resilience will own attempt counts, deadlines and fallback. HTTP 408, 429, 5xx, connection failures and timeouts are classified as retryable; cancellation and other rejected requests are not.
+- The default SDK request timeout is ten seconds, overridable through the factory's `timeoutMs`. A caller can supply an AbortSignal. A separate active-stream idle timeout and gateway-wide deadline will be added with resilience.
+- Streaming requests enable `include_usage`, yield text/tool deltas and final usage chunks unchanged, and abort upstream when the consumer stops. They do not generate HTTP SSE frames or execute tools; those are consumers' responsibilities. Asynchronous generator syntax is used because arrow functions cannot yield.
+- JSON Schema options are forwarded. Local output validation and repair are not implemented in this adapter.
+
+The `openai*.test.ts` component tests exercise the real SDK with an injected fake fetch. No external network, provider credits or real credentials are used. Passing these tests does not prove model availability or live provider behavior. Live API verification remains pending permission. The optional factory `fetch` parameter exists for test transport injection; it is not exposed through request input or environment configuration.
+
 ## Workspace dependencies
 
 The `web` and `docs` apps depend on `@repo/ui`. Both import `Button` from `@repo/ui/button`. Internal dependencies use Bun's `workspace:*` protocol so installation resolves them locally. Package exports expose UI source files, which the Next.js apps compile. The `check-types` command checks these imports and component props in both consumers.
 
-Add dependencies to the workspace that uses them. The gateway consumes compiled operational types from `@tomato/contracts`. Provider adapters will live inside the gateway when implemented. Repository-wide development tools live at the root.
+Add dependencies to the workspace that uses them. The gateway consumes compiled operational types from `@tomato/contracts`. Provider adapters live inside the gateway in `src/providers`. Repository-wide development tools live at the root.
 
 ESLint uses `typescript-eslint` with the TypeScript 6 compatibility API scoped to `packages/eslint-config`. Application compilation remains on TypeScript 7. This follows Microsoft's side-by-side guidance at https://devblogs.microsoft.com/typescript/announcing-typescript-7-0/#running-side-by-side-with-typescript-6.0.
 
