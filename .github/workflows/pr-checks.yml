@@ -58,6 +58,7 @@ jobs:
         run: |
           bun run db:migrate
           bun run db:migrate
+          bun run db:check
       - name: PostgreSQL constraints
         if: hashFiles('packages/database/verification/schema-constraints.sql') != ''
         env:

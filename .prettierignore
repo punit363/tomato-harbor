@@ -11,4 +11,5 @@ AGENTS.md
 .env*
 
 # Generated migration snapshots
-packages/database/drizzle/
+packages/database/prisma/migrations/
+packages/database/src/generated/

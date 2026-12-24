@@ -1,8 +1,7 @@
 import { Pool } from "pg";
-import { drizzle } from "drizzle-orm/node-postgres";
-import * as schema from "./schema.js";
-
-export * from "./schema.js";
+import { PrismaPg } from "@prisma/adapter-pg";
+import { PrismaClient } from "./generated/prisma/client.js";
+export type { Team, ApiKey } from "./generated/prisma/client.js";
 
 export function createDatabase(connectionString: string) {
   try {
@@ -17,6 +16,13 @@ export function createDatabase(connectionString: string) {
     max: 10,
     connectionTimeoutMillis: 5_000,
   });
-  const db = drizzle(pool, { schema });
-  return { db, pool, close: () => pool.end() };
+  const db = new PrismaClient({ adapter: new PrismaPg(pool) });
+  return {
+    db,
+    pool,
+    close: async () => {
+      await db.$disconnect();
+      await pool.end();
+    },
+  };
 }

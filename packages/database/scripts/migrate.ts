@@ -1,38 +1,44 @@
-import { fileURLToPath } from "node:url";
-import { drizzle } from "drizzle-orm/node-postgres";
-import { migrate } from "drizzle-orm/node-postgres/migrator";
-import { createDatabase } from "../src/index.js";
-
+import { spawn } from "node:child_process";
+import { createRequire } from "node:module";
+const require = createRequire(import.meta.url);
+const diff = [
+  "migrate",
+  "diff",
+  "--from-config-datasource",
+  "--to-schema",
+  "prisma/schema.prisma",
+  "--exit-code",
+];
+function run(args: string[]): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const child = spawn(
+      process.execPath,
+      [require.resolve("prisma/build/index.js"), ...args],
+      { stdio: "ignore" },
+    );
+    child.once("error", reject);
+    child.once("exit", (code) =>
+      code === 0 ? resolve() : reject(new Error("Prisma operation failed")),
+    );
+  });
+}
 async function main() {
-  const connectionString = process.env.DATABASE_URL;
-  if (!connectionString) throw new Error("DATABASE_URL is required");
-  const database = createDatabase(connectionString);
-  try {
-    const client = await database.pool.connect();
-    try {
-      // Serialize migration runners using the same session as the migration.
-      await client.query("SELECT pg_advisory_lock(80625105)");
-      try {
-        await migrate(drizzle(client), {
-          migrationsFolder: fileURLToPath(
-            new URL("../drizzle", import.meta.url),
-          ),
-        });
-      } finally {
-        await client.query("SELECT pg_advisory_unlock(80625105)");
-      }
-    } finally {
-      client.release();
-    }
-  } finally {
-    await database.close();
+  if (!process.env.DATABASE_URL) throw new Error("DATABASE_URL is required");
+  if (process.argv.includes("--baseline")) {
+    // Refuse to mark a mismatched or empty database as already migrated.
+    await run(diff);
+    await run(["migrate", "resolve", "--applied", "0000_initial"]);
+  } else if (process.argv.includes("--check")) {
+    await run(diff);
+  } else {
+    await run(["migrate", "deploy"]);
   }
-  console.log("Database migrations are up to date");
+  console.log("Prisma migration operation completed");
 }
 main().catch(() => {
-  // Driver diagnostics can contain connection credentials or customer values.
+  // Prisma CLI diagnostics may contain database connection details.
   console.error(
-    "Database migration failed. Check connectivity, credentials and migration SQL.",
+    "Prisma operation failed; check schema drift, migration state, connectivity and credentials",
   );
   process.exitCode = 1;
 });
