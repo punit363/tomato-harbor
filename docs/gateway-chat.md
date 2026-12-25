@@ -11,7 +11,7 @@ Run the existing database migrations, provision a team key through the administr
 
 Do not place provider credentials in client applications. A partial key/model pair leaves that provider unavailable. No provider credentials are required for component tests. This feature does not perform model discovery or pick a model ID automatically.
 
-Known model IDs select the matching configured provider. `auto` and unknown IDs use the first available configured provider, OpenAI before Gemini. If both providers use the same model ID, configured order resolves the match. This is initial selection, not tenant policy routing. There is no retry or fallback in this feature.
+Known model IDs select the matching configured provider. `auto` and unknown IDs use the first available configured provider, OpenAI before Gemini. If both providers use the same model ID, configured order resolves the match. This is initial selection, not tenant policy routing. Retryable failures can use a configured alternate provider, at most once per provider. Same-provider retries remain pending.
 
 ## Client example
 
@@ -57,7 +57,7 @@ Nested message/tool objects preserve opaque provider extensions. Retain the enti
 
 Normal completions preserve the provider response, including usage, model details and tool calls.
 
-Streaming forwards `data: <JSON>` events incrementally. Successful streams end with `data: [DONE]`. The gateway waits for a visible upstream event before committing SSE headers, so an upfront failure can retain its HTTP status and JSON error body. A failure after streaming starts sends a sanitized error event, then closes without `[DONE]`. It never switches providers after sending partial content or tool instructions.
+Streaming forwards `data: <JSON>` events incrementally. Successful streams end with `data: [DONE]`. The gateway waits for a visible upstream event before committing SSE headers, so an upfront failure can retain its HTTP status and JSON error body. A failure after streaming starts sends a sanitized error event, then closes without `[DONE]`. It never switches providers after receiving any upstream chunk, including internal usage-only chunks. Before that boundary, retryable failures can use an alternate provider.
 
 When the HTTP response buffer fills, the gateway waits for `drain` before consuming another provider event. Client disconnects abort upstream work for either response mode. Cleanup removes listeners and closes the adapter iterator. Proxy buffering is discouraged using `X-Accel-Buffering: no`; deployment-level proxy settings still need verification.
 
@@ -91,3 +91,11 @@ Enable `ENABLE_EVAL_HOOKS=true`, then call `GET /api/eval/providers` to retrieve
 Discovery returns 404 when hooks are disabled. Disabled chaos headers are ignored. Enabled malformed/unknown headers return 400 with `invalid_chaos_header` without echoing input. If exclusion leaves no available provider, chat returns 503 with `provider_unavailable`. This changes no shared health state and performs no real failed-provider attempt. It does not yet test runtime retries or circuit-breaker behavior.
 
 The evaluation team-creation endpoint is not implemented in this slice because its budget and blocked-topic parameters still lack backing enforcement.
+
+## Runtime fallback
+
+The request starts with the provider selected by model or configured priority. A retryable ProviderError before a completion or the first stream chunk can trigger the other provider. Each distinct provider receives at most one attempt. Unknown errors and non-retryable input/authentication failures stop immediately. Client cancellation prevents failover. Chaos exclusions are respected.
+
+An empty stream is treated as retryable unavailability, allowing a safe alternate attempt; if exhausted, it returns 503/provider_unavailable. Mid-stream failures never use an alternate provider. This is deliberately conservative even for usage-only chunks hidden from the HTTP client.
+
+The successful response reports its own model/usage, not a sum of attempted providers. Failed-attempt charges, attempt traces and budget reservations remain future accounting work. There is no new global deadline; existing per-adapter timeouts still apply. This slice adds neither same-provider retries/backoff nor circuit breakers, and does not establish live provider recovery.

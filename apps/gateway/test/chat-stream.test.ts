@@ -180,8 +180,8 @@ test("empty upstream stream fails before committing SSE headers", async (t) => {
     payload: { ...chatInput, stream: true },
   });
 
-  assert.equal(response.statusCode, 502);
-  assert.equal(response.json().error.code, "provider_error");
+  assert.equal(response.statusCode, 503);
+  assert.equal(response.json().error.code, "provider_unavailable");
 });
 
 test("hidden usage-only chunks do not change an upfront failure into SSE", async (t) => {
