@@ -5,6 +5,7 @@ import {
   availableForRequest,
   readChaosProvider,
 } from "../services/chaos.service.js";
+import { providerWithRetry } from "../services/retry.service.js";
 import { providerWithFallback } from "../services/fallback.service.js";
 import { chatError } from "../utils/chat-errors.js";
 import { streamChat, writeSSE } from "../streaming/chat-stream.js";
@@ -48,7 +49,9 @@ export const createChatCompletion =
     }
 
     const provider = providerWithFallback(
-      availableForRequest(providers, failedProvider),
+      availableForRequest(providers, failedProvider).map((candidate) =>
+        providerWithRetry(candidate),
+      ),
       model,
     );
 

@@ -11,7 +11,7 @@ Run the existing database migrations, provision a team key through the administr
 
 Do not place provider credentials in client applications. A partial key/model pair leaves that provider unavailable. No provider credentials are required for component tests. This feature does not perform model discovery or pick a model ID automatically.
 
-Known model IDs select the matching configured provider. `auto` and unknown IDs use the first available configured provider, OpenAI before Gemini. If both providers use the same model ID, configured order resolves the match. This is initial selection, not tenant policy routing. Retryable failures can use a configured alternate provider, at most once per provider. Same-provider retries remain pending.
+Known model IDs select the matching configured provider. `auto` and unknown IDs use the first available configured provider, OpenAI before Gemini. If both providers use the same model ID, configured order resolves the match. This is initial selection, not tenant policy routing. Each provider can receive up to two SDK attempts, including one retry, before a retryable failure selects an alternate.
 
 ## Client example
 
@@ -82,7 +82,7 @@ Provider authentication failures are upstream failures (502), not a rejection of
 
 Tests use the actual Express server and, in compatibility cases, the official OpenAI client against an ephemeral localhost port with fake identity/provider dependencies. Provider adapter tests separately exercise the SDK using injected fake fetch. No live provider, PostgreSQL, Redis or deployment end-to-end tests were run. Live provider calls require user permission under repository instructions.
 
-This slice does not implement per-team routing policies, retries/fallback, circuit breakers, rate enforcement, budgets, PII redaction, blocked topics, JSON repair, tracing, prompt registry or exact contest evaluation hooks. Full readiness remains 503. Keep the existing localhost default while those controls are being developed. Provider request timeouts exist; gateway-wide deadlines and active-stream idle timeouts are part of resilience work.
+This slice does not implement per-team routing policies, circuit breakers, rate enforcement, budgets, PII redaction, blocked topics, JSON repair, tracing, prompt registry or exact contest evaluation hooks. Full readiness remains 503. Keep the existing localhost default while those controls are being developed. Provider request timeouts exist; gateway-wide deadlines and active-stream idle timeouts are part of resilience work.
 
 ## Request-scoped chaos testing
 
@@ -94,8 +94,19 @@ The evaluation team-creation endpoint is not implemented in this slice because i
 
 ## Runtime fallback
 
-The request starts with the provider selected by model or configured priority. A retryable ProviderError before a completion or the first stream chunk can trigger the other provider. Each distinct provider receives at most one attempt. Unknown errors and non-retryable input/authentication failures stop immediately. Client cancellation prevents failover. Chaos exclusions are respected.
+The request starts with the provider selected by model or configured priority. A retryable ProviderError before a completion or the first stream chunk can trigger the other provider. Each distinct provider is selected once; its retry wrapper allows up to two SDK attempts. Unknown errors and non-retryable input/authentication failures stop immediately. Client cancellation prevents failover. Chaos exclusions are respected.
 
 An empty stream is treated as retryable unavailability, allowing a safe alternate attempt; if exhausted, it returns 503/provider_unavailable. Mid-stream failures never use an alternate provider. This is deliberately conservative even for usage-only chunks hidden from the HTTP client.
 
-The successful response reports its own model/usage, not a sum of attempted providers. Failed-attempt charges, attempt traces and budget reservations remain future accounting work. There is no new global deadline; existing per-adapter timeouts still apply. This slice adds neither same-provider retries/backoff nor circuit breakers, and does not establish live provider recovery.
+The successful response reports its own model/usage, not a sum of attempted providers. Failed-attempt charges, attempt traces and budget reservations remain future accounting work. There is no new global deadline; existing per-adapter timeouts still apply. Circuit breakers and live provider recovery verification remain pending.
+
+## Retry walkthrough
+
+1. After authentication, validation and chaos exclusion, the controller wraps each available adapter with `providerWithRetry`, then calls `providerWithFallback` to select provider order.
+2. The first SDK attempt runs with SDK automatic retries off.
+3. If it raises a retryable ProviderError before output, `retryDelay` computes 200–400 ms jittered waiting. Its exponential formula has only one permitted retry step. A larger Retry-After is honored up to 2000 ms; a value above that cap skips same-provider retry instead of retrying early.
+4. The cancellable timer waits. If the client disconnects, it rejects and no retry or fallback proceeds.
+5. The same provider receives one final attempt. If it fails retryably, fallback can select the other configured provider with its own one-retry allowance. Four SDK attempts maximum with the current two providers.
+6. Streaming commits an attempt on any chunk, including internal usage events. From then on, neither same-provider retry nor fallback is allowed. Non-retryable/unknown errors always stop immediately.
+
+The existing final-error HTTP mapping and successful completion usage are unchanged. Per-attempt charges/traces and a global request deadline remain future work. The two-second wait bound does not bound total provider execution time. No model tools are executed by retry handling; the gateway only forwards proposed calls.

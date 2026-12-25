@@ -45,7 +45,7 @@ for (const error of [
     assert.equal(response.statusCode, 200);
     assert.equal(response.json().model, "gemini-model");
     assert.deepEqual(response.json().usage, completion.usage);
-    assert.deepEqual(calls, ["openai", "gemini"]);
+    assert.deepEqual(calls, ["openai", "openai", "gemini"]);
   });
 }
 
