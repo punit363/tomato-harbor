@@ -28,7 +28,8 @@
         "OPENAI_MODEL",
         "GEMINI_MODEL",
         "DATABASE_URL",
-        "ADMIN_API_KEY"
+        "ADMIN_API_KEY",
+        "REDIS_URL"
       ]
     },
     "test": {
@@ -41,6 +42,10 @@
     },
     "generate": {
       "outputs": ["src/generated/**"]
+    },
+    "test:redis": {
+      "cache": false,
+      "env": ["REDIS_COMPONENT_TEST_URL"]
     }
   }
 }

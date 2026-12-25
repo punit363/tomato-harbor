@@ -6,7 +6,9 @@ export type ProviderErrorCode =
   | "provider_rate_limited"
   | "provider_unavailable"
   | "provider_rejected_request"
-  | "provider_error";
+  | "provider_error"
+  | "circuit_open"
+  | "breaker_unavailable";
 
 export class ProviderError extends Error {
   constructor(

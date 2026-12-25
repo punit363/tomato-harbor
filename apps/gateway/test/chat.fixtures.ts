@@ -5,6 +5,7 @@ import type {
 import type { IdentityStore } from "@tomato/database";
 import type { LLMProvider } from "../src/providers/provider.types.js";
 import { generateKey } from "../src/services/api-keys.service.js";
+import type { CircuitStore } from "../src/breaker/breaker.types.js";
 import { buildApp } from "../src/app.js";
 import { readConfig } from "../src/config.js";
 import { createHttpClient } from "./http.js";
@@ -64,6 +65,10 @@ export const fakeProvider = (
 export const chatFixture = (
   providers: readonly LLMProvider[] = [fakeProvider()],
   enableEvaluationHooks = false,
+  circuits: CircuitStore = {
+    acquire: async () => ({ epoch: "fixture", probe: "" }),
+    settle: async () => undefined,
+  },
 ) => {
   const key = generateKey();
   const unused = async (): Promise<never> => {
@@ -87,6 +92,7 @@ export const chatFixture = (
       }),
       store,
       providers,
+      circuits,
     ),
   );
 

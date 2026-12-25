@@ -16,7 +16,9 @@ export const chatError = (
         ? 429
         : provider?.status === 400 || provider?.status === 422
           ? 400
-          : provider?.code === "provider_unavailable"
+          : provider?.code === "provider_unavailable" ||
+              provider?.code === "circuit_open" ||
+              provider?.code === "breaker_unavailable"
             ? 503
             : 502;
   const code = provider?.code ?? "provider_error";

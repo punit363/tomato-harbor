@@ -19,6 +19,12 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     services:
+      redis:
+        image: redis:7.4.12-alpine
+        ports: [6379:6379]
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s --health-timeout 3s --health-retries 12
       postgres:
         image: pgvector/pgvector:1.0.0-pg17-bookworm
         env:
@@ -52,6 +58,10 @@ jobs:
         run: bun run build
       - name: Component tests
         run: bun run test
+      - name: Redis circuit store component checks
+        env:
+          REDIS_COMPONENT_TEST_URL: redis://127.0.0.1:6379
+        run: bun run --cwd apps/gateway test:redis
       - name: Apply migrations twice
         if: hashFiles('packages/database/package.json') != ''
         run: |

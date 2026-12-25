@@ -30,3 +30,21 @@ test("rejects invalid ports without echoing input", () => {
     });
   }
 });
+
+test("Redis URL accepts only Redis protocols and configuration errors hide credentials", () => {
+  assert.equal(
+    readConfig({ REDIS_URL: "redis://127.0.0.1:6379" }).REDIS_URL,
+    "redis://127.0.0.1:6379",
+  );
+  assert.equal(
+    readConfig({ REDIS_URL: "rediss://127.0.0.1:6379" }).REDIS_URL,
+    "rediss://127.0.0.1:6379",
+  );
+  assert.throws(
+    () => readConfig({ REDIS_URL: "https://user:private@localhost" }),
+    (error: unknown) =>
+      error instanceof Error &&
+      error.message.includes("REDIS_URL") &&
+      !error.message.includes("private"),
+  );
+});

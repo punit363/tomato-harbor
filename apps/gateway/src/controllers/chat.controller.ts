@@ -5,7 +5,11 @@ import {
   availableForRequest,
   readChaosProvider,
 } from "../services/chaos.service.js";
-import { providerWithRetry } from "../services/retry.service.js";
+import { providerWithCircuit } from "../breaker/circuit.provider.js";
+import {
+  unavailableCircuitStore,
+  type CircuitStore,
+} from "../breaker/breaker.types.js";
 import { providerWithFallback } from "../services/fallback.service.js";
 import { chatError } from "../utils/chat-errors.js";
 import { streamChat, writeSSE } from "../streaming/chat-stream.js";
@@ -14,6 +18,7 @@ export const createChatCompletion =
   (
     providers: readonly LLMProvider[],
     enableEvaluationHooks = false,
+    circuits: CircuitStore = unavailableCircuitStore,
   ): RequestHandler =>
   async (request, reply) => {
     const parsed = chatCompletionSchema.safeParse(request.body);
@@ -50,7 +55,7 @@ export const createChatCompletion =
 
     const provider = providerWithFallback(
       availableForRequest(providers, failedProvider).map((candidate) =>
-        providerWithRetry(candidate),
+        providerWithCircuit(candidate, circuits),
       ),
       model,
     );

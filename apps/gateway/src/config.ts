@@ -31,6 +31,14 @@ const envSchema = z.object({
         !!new URL(value).hostname,
     )
     .optional(),
+  REDIS_URL: z
+    .url()
+    .refine(
+      (value) =>
+        ["redis:", "rediss:"].includes(new URL(value).protocol) &&
+        !!new URL(value).hostname,
+    )
+    .optional(),
   ADMIN_API_KEY: z
     .string()
     .trim()
