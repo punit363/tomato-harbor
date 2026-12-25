@@ -10,9 +10,9 @@
     }
   },
   "scripts": {
-    "build": "tsc",
-    "check-types": "tsc --noEmit",
-    "lint": "eslint . --max-warnings 0"
+    "build": "bun --bun tsc",
+    "check-types": "bun --bun tsc --noEmit",
+    "lint": "bun --bun eslint . --max-warnings 0"
   },
   "devDependencies": {
     "@repo/eslint-config": "workspace:*",
