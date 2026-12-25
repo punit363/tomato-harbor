@@ -134,7 +134,7 @@ References: [Google OpenAI compatibility](https://aistudio.google.com/docs/opena
 
 Code follows `app.ts` → `routes/chat.routes.ts` → `controllers/chat.controller.ts` → `services/chat.service.ts` → provider adapter. Validation lives in `validation/chat*.schemas.ts`; SSE framing/backpressure lives in `streaming/chat-stream.ts`; sanitized provider-to-HTTP errors live in `utils/chat-errors.ts`. Existing API key authentication and a one-MiB JSON body limit apply. Provider dependencies are injectable for isolated component tests.
 
-Known configured model IDs select their provider. `auto` and unknown IDs currently choose the first configured provider: OpenAI, then Gemini. This is temporary priority selection, not team-policy routing or automatic fallback. Neither provider being configured returns 503. `/readyz` intentionally remains 503 until the remaining platform checks are implemented.
+Known configured model IDs select their provider. `auto` and unknown IDs currently choose the first configured provider: OpenAI, then Gemini. This is temporary priority selection, not team-policy routing. Retryable provider failures now use bounded fallback as described below. Neither provider being configured returns 503. `/readyz` intentionally remains 503 until the remaining platform checks are implemented.
 
 The component suite includes official SDK calls to this single HTTP service using fake identity/provider dependencies, incremental streaming, tool metadata, backpressure, disconnect cancellation, and pre/post-output errors. These tests do not call real providers, Redis or PostgreSQL and do not establish live model compatibility. Budgets, RPM enforcement, PII protection, prompt resolution, evaluation team creation, traces and resilience remain later features. Provider discovery and request-local chaos hooks are described below.
 
@@ -144,9 +144,17 @@ With `ENABLE_EVAL_HOOKS=true`, `GET /api/eval/providers` publicly returns config
 
 Authenticated chat requests can use `X-Tomato-Chaos: fail-provider=openai` (or a name returned by discovery). The gateway excludes that provider for this request only and selects a configured alternative, even if the request explicitly named the failed provider's model. Both JSON and streaming responses follow this behavior. The excluded adapter is not called, no shared provider health is changed, and subsequent requests retain normal selection. If no alternative is configured, the request returns a sanitized 503. Invalid enabled chaos headers return 400; when hooks are disabled, the header is ignored.
 
-This is the contest's forced-unavailability path, not runtime failure recovery. Provider 429/5xx retries, backoff, circuit breakers and per-team routing are still pending. Future caching must not hide chaos requests. `POST /api/eval/team` is also pending: budget and blocked-topic settings need backing storage and enforcement before that endpoint can truthfully honor its contract. Administrator team creation remains unchanged and authenticated.
+This is the contest's forced-unavailability path. Runtime failure recovery is described below. Same-provider retries, backoff, circuit breakers and per-team routing are still pending. Future caching must not hide chaos requests. `POST /api/eval/team` is also pending: budget and blocked-topic settings need backing storage and enforcement before that endpoint can truthfully honor its contract. Administrator team creation remains unchanged and authenticated.
 
 Verification uses fake provider/store dependencies in isolated HTTP component tests. No live provider outage tests or paid API calls were run.
+
+## Bounded runtime fallback
+
+`services/fallback.service.ts` wraps the request-local provider candidates. The selected model's provider is tried first; each distinct provider is attempted at most once. Sanitized retryable provider failures (including 429, 5xx, network errors and timeouts) can use an alternate configured provider. Input/authentication rejections and unknown errors remain terminal, and cancellation prevents further attempts. Chaos-excluded providers never re-enter this list.
+
+Streaming can fail over only before any upstream chunk, including usage-only chunks. Once an attempt yields anything, failures terminate that stream without switching providers. Empty streams count as retryable unavailability; exhaustion returns 503/provider_unavailable. If other attempts fail, the final sanitized failure determines the HTTP result. Responses retain the actual provider's returned model and usage. Failed attempts may incur upstream charges not represented in a successful completion's usage; durable attempt accounting remains budget work.
+
+No same-provider retries, backoff, circuit breakers, policy ranking or global deadline is introduced. Existing SDK timeouts and cancellation apply independently to each attempt. This feature does not complete the entire resilience requirement. Tests use fake providers; no live failover claim is made.
 
 ## Workspace dependencies
 
