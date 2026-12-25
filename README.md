@@ -107,7 +107,7 @@ Adapter behavior:
 
 - The upstream URL is fixed to `https://api.openai.com/v1`, preventing an SDK environment override from redirecting provider credentials.
 - SDK logging is disabled. Upstream errors become a sanitized `ProviderError` containing a provider-neutral message, code, retryability, optional HTTP status and parsed Retry-After delay. Raw error messages, response bodies and causes are discarded.
-- SDK retries are disabled. Later gateway resilience will own attempt counts, deadlines and fallback. HTTP 408, 429, 5xx, connection failures and timeouts are classified as retryable; cancellation and other rejected requests are not.
+- SDK retries are disabled. Gateway retry/fallback services own attempt counts; global deadlines remain pending. HTTP 408, 429, 5xx, connection failures and timeouts are classified as retryable; cancellation and other rejected requests are not.
 - The default SDK request timeout is ten seconds, overridable through the factory's `timeoutMs`. A caller can supply an AbortSignal. A separate active-stream idle timeout and gateway-wide deadline will be added with resilience.
 - Streaming requests enable `include_usage`, yield text/tool deltas and final usage chunks unchanged, and abort upstream when the consumer stops. They do not generate HTTP SSE frames or execute tools; those are consumers' responsibilities. Asynchronous generator syntax is used because arrow functions cannot yield.
 - JSON Schema options are forwarded. Local output validation and repair are not implemented in this adapter.
@@ -144,17 +144,29 @@ With `ENABLE_EVAL_HOOKS=true`, `GET /api/eval/providers` publicly returns config
 
 Authenticated chat requests can use `X-Tomato-Chaos: fail-provider=openai` (or a name returned by discovery). The gateway excludes that provider for this request only and selects a configured alternative, even if the request explicitly named the failed provider's model. Both JSON and streaming responses follow this behavior. The excluded adapter is not called, no shared provider health is changed, and subsequent requests retain normal selection. If no alternative is configured, the request returns a sanitized 503. Invalid enabled chaos headers return 400; when hooks are disabled, the header is ignored.
 
-This is the contest's forced-unavailability path. Runtime failure recovery is described below. Same-provider retries, backoff, circuit breakers and per-team routing are still pending. Future caching must not hide chaos requests. `POST /api/eval/team` is also pending: budget and blocked-topic settings need backing storage and enforcement before that endpoint can truthfully honor its contract. Administrator team creation remains unchanged and authenticated.
+This is the contest's forced-unavailability path. Runtime failure recovery is described below. Bounded retries/backoff are described below; circuit breakers and per-team routing are still pending. Future caching must not hide chaos requests. `POST /api/eval/team` is also pending: budget and blocked-topic settings need backing storage and enforcement before that endpoint can truthfully honor its contract. Administrator team creation remains unchanged and authenticated.
 
 Verification uses fake provider/store dependencies in isolated HTTP component tests. No live provider outage tests or paid API calls were run.
 
 ## Bounded runtime fallback
 
-`services/fallback.service.ts` wraps the request-local provider candidates. The selected model's provider is tried first; each distinct provider is attempted at most once. Sanitized retryable provider failures (including 429, 5xx, network errors and timeouts) can use an alternate configured provider. Input/authentication rejections and unknown errors remain terminal, and cancellation prevents further attempts. Chaos-excluded providers never re-enter this list.
+`services/fallback.service.ts` wraps the request-local provider candidates. The selected model's provider is tried first; each distinct provider is selected once, with up to two SDK attempts through the retry wrapper. Sanitized retryable provider failures (including 429, 5xx, network errors and timeouts) can use an alternate configured provider. Input/authentication rejections and unknown errors remain terminal, and cancellation prevents further attempts. Chaos-excluded providers never re-enter this list.
 
 Streaming can fail over only before any upstream chunk, including usage-only chunks. Once an attempt yields anything, failures terminate that stream without switching providers. Empty streams count as retryable unavailability; exhaustion returns 503/provider_unavailable. If other attempts fail, the final sanitized failure determines the HTTP result. Responses retain the actual provider's returned model and usage. Failed attempts may incur upstream charges not represented in a successful completion's usage; durable attempt accounting remains budget work.
 
-No same-provider retries, backoff, circuit breakers, policy ranking or global deadline is introduced. Existing SDK timeouts and cancellation apply independently to each attempt. This feature does not complete the entire resilience requirement. Tests use fake providers; no live failover claim is made.
+Circuit breakers, policy ranking and a global deadline remain pending. Bounded retries/backoff are described below. Existing SDK timeouts and cancellation apply independently to each attempt. This feature does not complete the entire resilience requirement. Tests use fake providers; no live failover claim is made.
+
+## Provider retries and backoff
+
+The chat controller wraps each available adapter in `services/retry.service.ts` before handing it to the fallback service. The retry wrapper preserves the provider interface; fallback remains responsible for provider order. Each provider gets one original attempt and at most one retry. With two configured providers this bounds upstream calls to four per request. SDK internal retries remain disabled.
+
+`services/retry-delay.ts` permits only sanitized retryable ProviderError failures. Its base is `200 * 2 ** retryIndex` milliseconds, plus bounded jitter of up to the base. Because only retry index zero is permitted, the normal delay is 200–400 ms. A finite nonnegative Retry-After increases that delay up to two seconds. A larger or invalid Retry-After skips that provider's retry and preserves the original failure for fallback/error handling; the gateway does not shorten the provider's requested wait. This two-second cap bounds waiting, not the overall request duration.
+
+Cancellation interrupts the timer using the existing AbortSignal and stops retries/fallback. Stream retries are allowed only before any upstream chunk, including hidden usage-only events. Empty streams qualify as retryable unavailability. Breaking consumption closes the underlying iterator without triggering another attempt.
+
+Example: OpenAI returns 503 → wait 200–400 ms → retry OpenAI → if it fails again, select Gemini → at most one retry of Gemini. A 400/401 or unknown failure stops immediately. If OpenAI has already yielded a tool-call fragment, a later error closes the stream without retrying or switching providers.
+
+No new dependencies, environment settings, schema or routes. Existing ten-second SDK request timeouts apply to each attempt separately. There is no new global/stream-idle deadline or circuit breaker. Transient failures may have incurred provider charges, so retries can increase expenditure; successful response usage still covers only the successful result. Durable attempt accounting and budget reservations remain unfinished. Retry tests inject fake providers, deterministic jitter and fake waits; cancellation tests exercise Node's real cancellable timer. No live provider tests were run.
 
 ## Workspace dependencies
 
