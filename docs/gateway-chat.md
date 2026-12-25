@@ -4,7 +4,7 @@ The gateway exposes `POST /v1/chat/completions` to authenticated team keys. It u
 
 ## Configuration and selection
 
-Run the existing database migrations, provision a team key through the administrator endpoints, and configure at least one provider key/model pair in root `.env`:
+Configure REDIS_URL for shared circuit admission, run the existing database migrations, provision a team key through the administrator endpoints, and configure at least one provider key/model pair in root `.env`:
 
 - `OPENAI_API_KEY` with `OPENAI_MODEL`
 - `GEMINI_API_KEY` with `GEMINI_MODEL`
@@ -63,18 +63,20 @@ When the HTTP response buffer fills, the gateway waits for `drain` before consum
 
 ## Error behavior
 
-| Scenario                                      | HTTP response                                  |
-| --------------------------------------------- | ---------------------------------------------- |
-| Missing, invalid or revoked team key          | 401                                            |
-| Authentication store unavailable              | 503                                            |
-| Invalid chat shape or unsupported root option | 400                                            |
-| Body exceeds one MiB                          | 413                                            |
-| No configured providers                       | 503                                            |
-| Provider rejects input with 400/422           | 400                                            |
-| Provider rate limit                           | 429, with sanitized Retry-After when available |
-| Provider timeout                              | 504                                            |
-| Provider unavailable                          | 503                                            |
-| Other upstream or unexpected provider failure | 502                                            |
+| Scenario                                        | HTTP response                                  |
+| ----------------------------------------------- | ---------------------------------------------- |
+| Missing, invalid or revoked team key            | 401                                            |
+| Authentication store unavailable                | 503                                            |
+| Invalid chat shape or unsupported root option   | 400                                            |
+| Body exceeds one MiB                            | 413                                            |
+| No configured providers                         | 503                                            |
+| Provider rejects input with 400/422             | 400                                            |
+| Provider rate limit                             | 429, with sanitized Retry-After when available |
+| Provider timeout                                | 504                                            |
+| Circuit open or no available recovery candidate | 503                                            |
+| Missing/unavailable Redis circuit storage       | 503                                            |
+| Provider unavailable                            | 503                                            |
+| Other upstream or unexpected provider failure   | 502                                            |
 
 Provider authentication failures are upstream failures (502), not a rejection of the team's gateway key. Provider response bodies and raw messages never appear in error output. Errors after SSE starts must retain HTTP 200; the error event is authoritative.
 
@@ -82,7 +84,7 @@ Provider authentication failures are upstream failures (502), not a rejection of
 
 Tests use the actual Express server and, in compatibility cases, the official OpenAI client against an ephemeral localhost port with fake identity/provider dependencies. Provider adapter tests separately exercise the SDK using injected fake fetch. No live provider, PostgreSQL, Redis or deployment end-to-end tests were run. Live provider calls require user permission under repository instructions.
 
-This slice does not implement per-team routing policies, circuit breakers, rate enforcement, budgets, PII redaction, blocked topics, JSON repair, tracing, prompt registry or exact contest evaluation hooks. Full readiness remains 503. Keep the existing localhost default while those controls are being developed. Provider request timeouts exist; gateway-wide deadlines and active-stream idle timeouts are part of resilience work.
+This slice does not implement per-team routing policies, rate enforcement, budgets, PII redaction, blocked topics, JSON repair, tracing, prompt registry or exact contest evaluation hooks. Full readiness remains 503. Keep the existing localhost default while those controls are being developed. Provider request timeouts exist; gateway-wide deadlines and active-stream idle timeouts are part of resilience work.
 
 ## Request-scoped chaos testing
 
@@ -98,11 +100,11 @@ The request starts with the provider selected by model or configured priority. A
 
 An empty stream is treated as retryable unavailability, allowing a safe alternate attempt; if exhausted, it returns 503/provider_unavailable. Mid-stream failures never use an alternate provider. This is deliberately conservative even for usage-only chunks hidden from the HTTP client.
 
-The successful response reports its own model/usage, not a sum of attempted providers. Failed-attempt charges, attempt traces and budget reservations remain future accounting work. There is no new global deadline; existing per-adapter timeouts still apply. Circuit breakers and live provider recovery verification remain pending.
+The successful response reports its own model/usage, not a sum of attempted providers. Failed-attempt charges, attempt traces and budget reservations remain future accounting work. There is no new global deadline; existing per-adapter timeouts still apply. Shared circuit breakers are now applied before retry execution; live provider recovery verification remains pending.
 
 ## Retry walkthrough
 
-1. After authentication, validation and chaos exclusion, the controller wraps each available adapter with `providerWithRetry`, then calls `providerWithFallback` to select provider order.
+1. After authentication, validation and chaos exclusion, the controller wraps each available adapter with `providerWithRetry`, inside a shared circuit wrapper, then calls `providerWithFallback` to select provider order.
 2. The first SDK attempt runs with SDK automatic retries off.
 3. If it raises a retryable ProviderError before output, `retryDelay` computes 200–400 ms jittered waiting. Its exponential formula has only one permitted retry step. A larger Retry-After is honored up to 2000 ms; a value above that cap skips same-provider retry instead of retrying early.
 4. The cancellable timer waits. If the client disconnects, it rejects and no retry or fallback proceeds.
@@ -110,3 +112,13 @@ The successful response reports its own model/usage, not a sum of attempted prov
 6. Streaming commits an attempt on any chunk, including internal usage events. From then on, neither same-provider retry nor fallback is allowed. Non-retryable/unknown errors always stop immediately.
 
 The existing final-error HTTP mapping and successful completion usage are unchanged. Per-attempt charges/traces and a global request deadline remain future work. The two-second wait bound does not bound total provider execution time. No model tools are executed by retry handling; the gateway only forwards proposed calls.
+
+## Shared circuit health
+
+Before executing a selected provider, the gateway acquires a Redis permit scoped to provider/model. Three consecutive eligible exhausted request failures open that circuit for 30 seconds. Redis uses its own time and atomic Lua state transitions. Open circuits return a retryable circuit_open failure to fallback without executing SDK calls. Missing/unavailable Redis returns breaker_unavailable (503), not unprotected inference.
+
+Cooldown expiry admits one half-open probe using a 60-second lease. The probe has a 30-second execution deadline and one SDK attempt. Successful full completion closes the circuit; failure or cancelled/abandoned probe reopens cooldown. Normal cancelled/non-retryable requests do not increment the failure count. Epoch and lease-token fencing reject late results from stale work. A crashed probe owner can be replaced after its lease expires.
+
+For streams, success is recorded only after completion. First-token output does not establish recovery. Existing cancellation, iterator cleanup and no-restart-after-chunk behavior remain in force. Chaos-excluded providers never acquire a permit and their shared state stays unchanged.
+
+Redis is now required for inference. Connect/command waits are bounded at 500 ms. Outcome persistence failure logs a fixed event without exposing credentials or forcing a second billable call. Normal requests still lack a global deadline and stream idle timeout. Provider health UI and attempt accounting remain later work.

@@ -1,3 +1,4 @@
+import type { ProviderFetch } from "../src/providers/provider.types.js";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
@@ -136,7 +137,7 @@ test("Gemini configuration is optional and never selects a default model", () =>
 test("independent OpenAI and Gemini clients never share credentials or model state", async () => {
   const calls: string[] = [];
   const makeFetch =
-    (expectedURL: string, key: string, model: string): typeof fetch =>
+    (expectedURL: string, key: string, model: string): ProviderFetch =>
     async (url, init) => {
       const body = JSON.parse(String(init?.body));
 

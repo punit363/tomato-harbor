@@ -16,10 +16,16 @@ import { createChatRouter } from "./routes/chat.routes.js";
 import { configuredProviders } from "./services/chat.service.js";
 import type { LLMProvider } from "./providers/provider.types.js";
 
+import {
+  unavailableCircuitStore,
+  type CircuitStore,
+} from "./breaker/breaker.types.js";
+
 export const buildApp = (
   config: GatewayConfig,
   store?: IdentityStore,
   providers: readonly LLMProvider[] = configuredProviders(config),
+  circuits: CircuitStore = unavailableCircuitStore,
 ): Express => {
   const app = express();
 
@@ -40,7 +46,10 @@ export const buildApp = (
 
   app.use("/api/admin/teams", createTeamsRouter(store));
   app.use("/v1", createIdentityRouter());
-  app.use("/v1", createChatRouter(providers, config.ENABLE_EVAL_HOOKS));
+  app.use(
+    "/v1",
+    createChatRouter(providers, config.ENABLE_EVAL_HOOKS, circuits),
+  );
 
   app.use(notFound);
   app.use(createErrorHandler(config));

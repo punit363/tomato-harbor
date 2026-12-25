@@ -1,3 +1,4 @@
+import type { ClientOptions } from "openai";
 import type {
   ChatCompletion,
   ChatCompletionChunk,
@@ -12,12 +13,14 @@ export type ChatRequest = Omit<
 
 export type ProviderName = "openai" | "gemini";
 
+export type ProviderFetch = NonNullable<ClientOptions["fetch"]>;
+
 export interface ProviderOptions {
   apiKey: string;
   model: string;
   timeoutMs?: number;
   // Tests replace transport, while still exercising the real SDK.
-  fetch?: typeof globalThis.fetch;
+  fetch?: ProviderFetch;
 }
 
 export interface LLMProvider {
