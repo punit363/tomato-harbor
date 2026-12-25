@@ -10,6 +10,11 @@ import {
   unavailableCircuitStore,
   type CircuitStore,
 } from "../breaker/breaker.types.js";
+import {
+  attemptTimeouts,
+  establishmentTimeouts,
+  providerWithTimeouts,
+} from "../timeouts/timeout.provider.js";
 import { providerWithFallback } from "../services/fallback.service.js";
 import { chatError } from "../utils/chat-errors.js";
 import { streamChat, writeSSE } from "../streaming/chat-stream.js";
@@ -55,7 +60,10 @@ export const createChatCompletion =
 
     const provider = providerWithFallback(
       availableForRequest(providers, failedProvider).map((candidate) =>
-        providerWithCircuit(candidate, circuits),
+        providerWithCircuit(
+          providerWithTimeouts(candidate, attemptTimeouts),
+          circuits,
+        ),
       ),
       model,
     );
@@ -76,6 +84,7 @@ export const createChatCompletion =
       return;
     }
 
+    const timedProvider = providerWithTimeouts(provider, establishmentTimeouts);
     const controller = new AbortController();
     const disconnected = () => controller.abort();
     const chat: ChatRequest = input;
@@ -88,12 +97,12 @@ export const createChatCompletion =
       if (stream) {
         await streamChat(
           reply,
-          provider.stream(chat, controller.signal),
+          timedProvider.stream(chat, controller.signal),
           controller.signal,
           stream_options?.include_usage === true,
         );
       } else {
-        const result = await provider.complete(chat, controller.signal);
+        const result = await timedProvider.complete(chat, controller.signal);
 
         if (!controller.signal.aborted) {
           reply.json(result);
