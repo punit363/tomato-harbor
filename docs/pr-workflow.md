@@ -1,7 +1,7 @@
 # Pull request workflow
 
 1. Create a linked issue and short-lived feature branch.
-2. Open a PR into main. GitHub Actions runs frozen installation, formatting, lint, types, builds and component checks. Where the database workspace exists, migrations run twice against an ephemeral database followed by rolled-back constraint fixtures. No provider credentials or live LLM calls are used.
+2. Open a PR into main. GitHub Actions installs and verifies Bun 1.4.3, then runs all project JavaScript commands under Bun: frozen installation, formatting, lint, types, builds and component checks. Where the database workspace exists, migrations run twice against an ephemeral database followed by rolled-back constraint fixtures. No provider credentials or live LLM calls are used.
 3. Inspect CI and review findings. Database migrations, authentication, budgets and refund changes always receive deliberate inspection.
 4. The user has granted standing authorization: after inspecting the latest-head Codex review, resolving actionable findings and verifying required CI, enable GitHub auto-merge or merge without asking again. Merge dependencies first and retarget dependent PRs to main. Never bypass protections or interpret this as approval for new architectural choices. Enable GitHub auto-merge on the PR once ready. GitHub waits for required PR checks and resolved conversations, then merges with a merge commit. Auto-merge is opt-in for each PR; a passing CI run alone does not activate it.
 5. Linked issues close through Closes references. Update Notion with evidence after merge.

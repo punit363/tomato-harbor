@@ -6,9 +6,9 @@
     "./*": "./src/*.tsx"
   },
   "scripts": {
-    "lint": "eslint . --max-warnings 0",
-    "generate:component": "turbo gen react-component",
-    "check-types": "tsc --noEmit"
+    "lint": "bun --bun eslint . --max-warnings 0",
+    "generate:component": "bun --bun turbo gen react-component",
+    "check-types": "bun --bun tsc --noEmit"
   },
   "devDependencies": {
     "@repo/eslint-config": "workspace:*",

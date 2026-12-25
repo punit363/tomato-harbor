@@ -4,7 +4,7 @@ AI gateway platform for the AccioJob Scale track. Contains the workspace foundat
 
 ## Development
 
-Use Node.js 24+ and Bun 1.4.3. Run these commands from the repository root.
+Use Bun 1.4.3 as both the runtime and package manager. Run these commands from the repository root.
 
 ```sh
 bun install --frozen-lockfile
@@ -15,6 +15,18 @@ bun run dev
 ```
 
 Run `bun run format` to apply formatting. ESLint reports errors with zero warnings allowed. Strict TypeScript checking is inherited from `@repo/typescript-config` by the apps and UI package.
+
+## Runtime: Bun
+
+Bun 1.4.3 is the selected runtime for all application processes and JavaScript CLI commands. Gateway dev/start executes Bun directly; tests use `bun test ./test`. Next.js dev/build/start and JavaScript tooling use `bun --bun <command>` explicitly so a package's Node shebang does not silently choose Node.js. TypeScript still compiles and type-checks through the existing compiler, and Express and Prisma remain the approved framework/ORM.
+
+The existing `node:http`, `node:crypto`, `node:test`, `node:timers/promises` and other `node:*` imports use Bun's compatibility layer. Keeping these APIs and `@types/node` does not launch a Node.js process. Tests retain their existing assertions and lifecycle hooks; Bun's test runner executes them without tsx. The runtime regression test checks Bun's version in the test process and an inherited-executable subprocess.
+
+Database scripts run directly under Bun. Their sanitized migration wrapper launches the installed Prisma CLI with `process.execPath`, preserving the Bun executable for generation/migration tooling. Gateway dev/start and database migration scripts explicitly load root `.env`; a missing file is allowed and inherited environment values take precedence. No real env file or database schema was changed by the runtime migration.
+
+CI installs the pinned Bun version, verifies it, and invokes the same Bun scripts for builds/tests and temporary-database migration checks. There is no explicit Node setup step. GitHub-hosted runners and GitHub Actions themselves may still use their own Node runtime; that is separate from project/application runtime. No application Dockerfiles exist yet; future images must use Bun.
+
+References: [Bun with Next.js](https://bun.sh/guides/ecosystem/nextjs), [Bun with Prisma](https://bun.sh/guides/ecosystem/prisma).
 
 ## Local infrastructure
 
@@ -81,7 +93,7 @@ Readiness remains 503 while the remaining platform controls and dependency check
 
 ## Gateway
 
-The HTTP framework is Express, as selected by the user. Middleware attaches request IDs, authenticates before JSON parsing, and sanitizes errors. Node HTTP owns listening, timeouts and graceful shutdown. Prisma is the approved ORM.
+The HTTP framework is Express, as selected by the user. Middleware attaches request IDs, authenticates before JSON parsing, and sanitizes errors. Bun runs Express through its Node-compatible HTTP APIs, which own listening, timeouts and graceful shutdown. Prisma is the approved ORM.
 
 Run `bun run dev:gateway` from the root to build shared contracts and launch the gateway with file watching. The default address is `http://127.0.0.1:4000`. `GATEWAY_HOST`, `GATEWAY_PORT` and `LOG_LEVEL` override startup settings. `ENABLE_EVAL_HOOKS` accepts only `true` or `false` and defaults to `false`.
 
@@ -93,7 +105,7 @@ The authenticated `POST /v1/chat/completions` endpoint now connects to the OpenA
 
 `bun run test` executes gateway configuration and isolated single-service HTTP component tests against an ephemeral localhost port with an injected fake identity store. External services are not called. No cross-service end-to-end tests have been run.
 
-To build only the gateway and its dependencies, use `bun run build --filter=@tomato/gateway`. After building, run `bun run --cwd apps/gateway start` to use the compiled Node.js entry point.
+To build only the gateway and its dependencies, use `bun run build --filter=@tomato/gateway`. After building, run `bun run --cwd apps/gateway start` to use the compiled entry point under Bun.
 
 ## OpenAI provider adapter (task 1.07)
 
@@ -166,7 +178,7 @@ Cancellation interrupts the timer using the existing AbortSignal and stops retri
 
 Example: OpenAI returns 503 → wait 200–400 ms → retry OpenAI → if it fails again, select Gemini → at most one retry of Gemini. A 400/401 or unknown failure stops immediately. If OpenAI has already yielded a tool-call fragment, a later error closes the stream without retrying or switching providers.
 
-No new dependencies, environment settings, schema or routes. Existing ten-second SDK request timeouts apply to each attempt separately. There is no new global/stream-idle deadline or circuit breaker. Transient failures may have incurred provider charges, so retries can increase expenditure; successful response usage still covers only the successful result. Durable attempt accounting and budget reservations remain unfinished. Retry tests inject fake providers, deterministic jitter and fake waits; cancellation tests exercise Node's real cancellable timer. No live provider tests were run.
+No new dependencies, environment settings, schema or routes. Existing ten-second SDK request timeouts apply to each attempt separately. There is no new global/stream-idle deadline or circuit breaker. Transient failures may have incurred provider charges, so retries can increase expenditure; successful response usage still covers only the successful result. Durable attempt accounting and budget reservations remain unfinished. Retry tests inject fake providers, deterministic jitter and fake waits; cancellation tests exercise Bun's Node-compatible cancellable timer. No live provider tests were run.
 
 ## Workspace dependencies
 

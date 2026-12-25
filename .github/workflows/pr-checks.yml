@@ -35,12 +35,11 @@ jobs:
       DATABASE_URL: postgresql://tomato:ci-only-password@localhost:5432/tomato_ci
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: "24"
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: "1.4.3"
+      - name: Verify Bun runtime
+        run: bun -e 'if (process.versions.bun !== "1.4.3") process.exit(1); console.log(`Bun ${process.versions.bun}`)'
       - name: Install frozen dependencies
         run: bun install --frozen-lockfile
       - name: Formatting

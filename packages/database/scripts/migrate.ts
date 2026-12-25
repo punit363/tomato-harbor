@@ -1,6 +1,7 @@
 import { spawn } from "node:child_process";
 import { createRequire } from "node:module";
 const require = createRequire(import.meta.url);
+
 const diff = [
   "migrate",
   "diff",
@@ -10,8 +11,9 @@ const diff = [
   "--exit-code",
 ];
 
-function run(args: string[]): Promise<void> {
+const run = (args: string[]): Promise<void> => {
   return new Promise((resolve, reject) => {
+    // Bun launches this wrapper, so Prisma runs under the same Bun executable.
     const child = spawn(
       process.execPath,
       [require.resolve("prisma/build/index.js"), ...args],
@@ -23,9 +25,9 @@ function run(args: string[]): Promise<void> {
       code === 0 ? resolve() : reject(new Error("Prisma operation failed")),
     );
   });
-}
+};
 
-async function main() {
+const main = async () => {
   if (!process.env.DATABASE_URL) throw new Error("DATABASE_URL is required");
 
   if (process.argv.includes("--baseline")) {
@@ -39,7 +41,7 @@ async function main() {
   }
 
   console.log("Prisma migration operation completed");
-}
+};
 
 main().catch(() => {
   // Prisma CLI diagnostics may contain database connection details.
