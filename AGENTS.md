@@ -48,6 +48,7 @@ This block is written and re-added by `turbo` before repository-scoped commands 
 ## PR automation and code review
 
 - Use GitHub Codex cloud review for every PR by default. Verify automatic review starts; if it does not, request it with `@codex review` without asking again. After code updates, ensure review covers the latest head commit and re-request if needed. Continue independent work while review runs instead of repeatedly polling.
+- The user grants standing authorization to enable GitHub auto-merge or merge this project's feature and maintenance PRs without asking again once Codex review covers the latest head, actionable findings are resolved, and required CI passes. Merge dependencies first, retarget dependent PRs to main, and honor branch protections. Do not bypass checks or broaden feature scope under this authorization.
 - Inspect cloud findings, address defects, and verify required CI before merging within the user-authorized scope. Do not substitute a full in-chat or local sub-agent review unless the user explicitly requests that mode. Local implementation checks and responding to findings still apply. If cloud review is unavailable, report the blocker without silently substituting another reviewer.
 - Required GitHub Actions checks must pass before merging. Enable auto-merge only after inspecting review findings; do not enable it on every new PR automatically.
 - Deliberately review migrations, authentication, budgets, and refund changes. AI review is advisory and does not replace tests or design understanding.
