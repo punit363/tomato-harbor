@@ -4,7 +4,7 @@ The gateway exposes `POST /v1/chat/completions` to authenticated team keys. It u
 
 ## Configuration and selection
 
-Configure REDIS_URL for shared circuit admission, run the existing database migrations, provision a team key through the administrator endpoints, and configure at least one provider key/model pair in root `.env`:
+Configure REDIS_URL for shared RPM and circuit admission, run the existing database migrations, provision a team key through the administrator endpoints, and configure at least one provider key/model pair in root `.env`:
 
 - `OPENAI_API_KEY` with `OPENAI_MODEL`
 - `GEMINI_API_KEY` with `GEMINI_MODEL`
@@ -84,7 +84,7 @@ Provider authentication failures are upstream failures (502), not a rejection of
 
 Tests use the actual Express server and, in compatibility cases, the official OpenAI client against an ephemeral localhost port with fake identity/provider dependencies. Provider adapter tests separately exercise the SDK using injected fake fetch. No live provider, PostgreSQL, Redis or deployment end-to-end tests were run. Live provider calls require user permission under repository instructions.
 
-This slice does not implement per-team routing policies, rate enforcement, budgets, PII redaction, blocked topics, JSON repair, tracing, prompt registry or exact contest evaluation hooks. Full readiness remains 503. Keep the existing localhost default while those controls are being developed. Attempt, response-establishment and active-stream idle deadlines are described below.
+This slice does not implement per-team routing policies, token/INR budgets, PII redaction, blocked topics, JSON repair, tracing, prompt registry or exact contest evaluation hooks. Full readiness remains 503. Keep the existing localhost default while those controls are being developed. Attempt, response-establishment and active-stream idle deadlines are described below.
 
 ## Request-scoped chaos testing
 
@@ -133,3 +133,17 @@ Redis is now required for inference. Connect/command waits are bounded at 500 ms
 6. Completion, error or early consumer exit clears timers, removes wait listeners, aborts upstream and requests iterator cleanup. A noncooperative provider/iterator cannot hold the response open through ignored abort or stuck cleanup.
 
 The scope begins after authentication, parsing and validation. It is not an HTTP upload deadline. Active normal streams can continue beyond 30 seconds; total stream lifetime and downstream write deadlines are not implemented. The SDK retains its transport timeout. Gateway cancellation does not prove upstream work stopped or prevent charges; durable per-attempt accounting remains pending. No new configuration variables or dependencies are introduced.
+
+## Per-key rate-limit walkthrough
+
+The authenticated chat route applies `createRateLimitMiddleware` after JSON parsing and before chat validation/chaos/provider selection. It reads the key's RPM from authentication, never from caller headers or body fields. Each admitted request costs one slot, regardless of internal retries/fallback, response mode or eventual provider success. Schema-invalid chat bodies that parsed as JSON consume slots; invalid JSON and oversized bodies rejected by the parser do not. Health, identity/admin routes and provider discovery do not consume inference slots.
+
+For positive limits, the store uses a hashed team/key tuple as a Redis sorted-set key. An atomic Lua script uses Redis server time, removes admissions at or before the rolling 60-second boundary, checks capacity and records a UUID-scored admission. New admissions expire the set after 60 seconds; denied requests never extend TTL or enter the set. Independent clients share the same atomic decision. Retry timing selects the admission that must expire to bring count below the current allowance, so decreased limits do not produce an incorrectly early Retry-After.
+
+- Within allowance: continue to the chat controller.
+- Exhausted: HTTP 429 JSON, error type rate_limit_error, code rate_limit_exceeded, rounded-up Retry-After seconds and no-store. No circuit or provider execution occurs; this also applies to streaming requests before SSE starts.
+- Zero: HTTP 429 with an inference-disabled message and no Retry-After; administrative change is required.
+- Null: skip RPM storage; other controls still apply, including Redis-backed circuit health.
+- Missing/unavailable/corrupt admission storage: sanitized HTTP 503/rate_limit_unavailable, with no automatic admission retry. The command may have succeeded before a timeout; an unused slot is safer than duplicate admission.
+
+Counters reset naturally through expiration; key rotation creates an independent window. Admission is not refunded after provider errors or disconnects. This feature does not implement token/INR budgets, concurrent-stream caps, platform-wide rate controls or evaluation-team creation. Redis loss/eviction/clock movement can change history; sorted-set memory grows with admissions within the minute. Tests use fake dependencies for HTTP and isolated Redis store checks, not live provider or whole-system E2E calls.

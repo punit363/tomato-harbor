@@ -3,9 +3,7 @@ import { circuitScript } from "./breaker-scripts.js";
 import type { CircuitStore } from "./breaker.types.js";
 import type { LLMProvider } from "../providers/provider.types.js";
 
-export interface RedisCommands {
-  send: (command: string, args: string[]) => Promise<unknown>;
-}
+import type { RedisCommands } from "../redis/redis.types.js";
 
 export const circuitKey = (
   provider: Pick<LLMProvider, "name" | "model">,

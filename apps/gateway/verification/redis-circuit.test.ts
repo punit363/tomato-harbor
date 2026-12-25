@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { randomUUID } from "node:crypto";
 import { RedisClient } from "bun";
 import { createRedisCircuitStore } from "../src/breaker/redis-circuit.store.js";
-import { createCircuitRedis } from "../src/breaker/redis-client.js";
+import { createGatewayRedis } from "../src/redis/redis-client.js";
 
 const url = process.env.REDIS_COMPONENT_TEST_URL;
 
@@ -197,7 +197,7 @@ verify(
 verify(
   "production Bun client connects concurrently, sanitizes failures and closes",
   async () => {
-    const client = createCircuitRedis(url!);
+    const client = createGatewayRedis(url!);
 
     try {
       assert.deepEqual(

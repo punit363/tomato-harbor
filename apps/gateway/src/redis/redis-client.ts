@@ -1,7 +1,7 @@
 import { RedisClient } from "bun";
-import type { RedisCommands } from "./redis-circuit.store.js";
+import type { RedisCommands } from "./redis.types.js";
 
-export const createCircuitRedis = (
+export const createGatewayRedis = (
   url: string,
 ): RedisCommands & { close: () => void } => {
   let client: RedisClient | undefined;
@@ -10,7 +10,7 @@ export const createCircuitRedis = (
 
   return {
     send: async (command, args) => {
-      if (closed) throw new Error("Circuit client closed");
+      if (closed) throw new Error("Redis client closed");
 
       client ??= new RedisClient(url, {
         connectionTimeout: 500,
@@ -41,7 +41,7 @@ export const createCircuitRedis = (
                 connecting = undefined;
               }
 
-              reject(new Error("Circuit command timed out"));
+              reject(new Error("Redis command timed out"));
             }, 500);
           }),
         ]);
@@ -53,7 +53,7 @@ export const createCircuitRedis = (
           connecting = undefined;
         }
 
-        throw new Error("Circuit storage unavailable");
+        throw new Error("Redis storage unavailable");
       } finally {
         clearTimeout(timer);
       }

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { beginCircuit } from "../src/breaker/circuit-execution.js";
 import { ProviderError } from "../src/providers/provider-error.js";
-import { createCircuitRedis } from "../src/breaker/redis-client.js";
+import { createGatewayRedis } from "../src/redis/redis-client.js";
 import { circuitFixture } from "./circuit.fixtures.js";
 
 const awaitAbort = async (signal: AbortSignal) => {
@@ -45,14 +45,13 @@ test("caller cancellation wins over an elapsed probe deadline", async () => {
 });
 
 test("unreachable Redis fails within a bounded wait without returning connection details", async () => {
-  const client = createCircuitRedis("redis://127.0.0.1:1");
+  const client = createGatewayRedis("redis://127.0.0.1:1");
 
   try {
     await assert.rejects(
       client.send("PING", []),
       (error: unknown) =>
-        error instanceof Error &&
-        error.message === "Circuit storage unavailable",
+        error instanceof Error && error.message === "Redis storage unavailable",
     );
   } finally {
     client.close();

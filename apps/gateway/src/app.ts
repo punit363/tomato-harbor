@@ -21,11 +21,17 @@ import {
   type CircuitStore,
 } from "./breaker/breaker.types.js";
 
+import {
+  unavailableRateLimitStore,
+  type RateLimitStore,
+} from "./rate-limits/rate-limit.types.js";
+
 export const buildApp = (
   config: GatewayConfig,
   store?: IdentityStore,
   providers: readonly LLMProvider[] = configuredProviders(config),
   circuits: CircuitStore = unavailableCircuitStore,
+  rateLimits: RateLimitStore = unavailableRateLimitStore,
 ): Express => {
   const app = express();
 
@@ -48,7 +54,7 @@ export const buildApp = (
   app.use("/v1", createIdentityRouter());
   app.use(
     "/v1",
-    createChatRouter(providers, config.ENABLE_EVAL_HOOKS, circuits),
+    createChatRouter(providers, config.ENABLE_EVAL_HOOKS, circuits, rateLimits),
   );
 
   app.use(notFound);
