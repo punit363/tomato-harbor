@@ -84,7 +84,7 @@ Provider authentication failures are upstream failures (502), not a rejection of
 
 Tests use the actual Express server and, in compatibility cases, the official OpenAI client against an ephemeral localhost port with fake identity/provider dependencies. Provider adapter tests separately exercise the SDK using injected fake fetch. No live provider, PostgreSQL, Redis or deployment end-to-end tests were run. Live provider calls require user permission under repository instructions.
 
-This slice does not implement per-team routing policies, rate enforcement, budgets, PII redaction, blocked topics, JSON repair, tracing, prompt registry or exact contest evaluation hooks. Full readiness remains 503. Keep the existing localhost default while those controls are being developed. Provider request timeouts exist; gateway-wide deadlines and active-stream idle timeouts are part of resilience work.
+This slice does not implement per-team routing policies, rate enforcement, budgets, PII redaction, blocked topics, JSON repair, tracing, prompt registry or exact contest evaluation hooks. Full readiness remains 503. Keep the existing localhost default while those controls are being developed. Attempt, response-establishment and active-stream idle deadlines are described below.
 
 ## Request-scoped chaos testing
 
@@ -100,18 +100,18 @@ The request starts with the provider selected by model or configured priority. A
 
 An empty stream is treated as retryable unavailability, allowing a safe alternate attempt; if exhausted, it returns 503/provider_unavailable. Mid-stream failures never use an alternate provider. This is deliberately conservative even for usage-only chunks hidden from the HTTP client.
 
-The successful response reports its own model/usage, not a sum of attempted providers. Failed-attempt charges, attempt traces and budget reservations remain future accounting work. There is no new global deadline; existing per-adapter timeouts still apply. Shared circuit breakers are now applied before retry execution; live provider recovery verification remains pending.
+The successful response reports its own model/usage, not a sum of attempted providers. Failed-attempt charges, attempt traces and budget reservations remain future accounting work. A shared response-establishment deadline now bounds this sequence; per-attempt and stream-idle deadlines are described below. Shared circuit breakers are now applied before retry execution; live provider recovery verification remains pending.
 
 ## Retry walkthrough
 
-1. After authentication, validation and chaos exclusion, the controller wraps each available adapter with `providerWithRetry`, inside a shared circuit wrapper, then calls `providerWithFallback` to select provider order.
+1. After authentication, validation and chaos exclusion, the controller adds attempt timeouts to each adapter, wraps it with a shared circuit (which applies `providerWithRetry` for normal traffic), then calls `providerWithFallback` to select provider order. The outer timeout covers that whole sequence.
 2. The first SDK attempt runs with SDK automatic retries off.
 3. If it raises a retryable ProviderError before output, `retryDelay` computes 200–400 ms jittered waiting. Its exponential formula has only one permitted retry step. A larger Retry-After is honored up to 2000 ms; a value above that cap skips same-provider retry instead of retrying early.
 4. The cancellable timer waits. If the client disconnects, it rejects and no retry or fallback proceeds.
 5. The same provider receives one final attempt. If it fails retryably, fallback can select the other configured provider with its own one-retry allowance. Four SDK attempts maximum with the current two providers.
 6. Streaming commits an attempt on any chunk, including internal usage events. From then on, neither same-provider retry nor fallback is allowed. Non-retryable/unknown errors always stop immediately.
 
-The existing final-error HTTP mapping and successful completion usage are unchanged. Per-attempt charges/traces and a global request deadline remain future work. The two-second wait bound does not bound total provider execution time. No model tools are executed by retry handling; the gateway only forwards proposed calls.
+The existing final-error HTTP mapping and successful completion usage are unchanged. Per-attempt charges/traces remain future work. The retry delay cap is separate from the shared establishment deadline. No model tools are executed by retry handling; the gateway only forwards proposed calls.
 
 ## Shared circuit health
 
@@ -121,4 +121,15 @@ Cooldown expiry admits one half-open probe using a 60-second lease. The probe ha
 
 For streams, success is recorded only after completion. First-token output does not establish recovery. Existing cancellation, iterator cleanup and no-restart-after-chunk behavior remain in force. Chaos-excluded providers never acquire a permit and their shared state stays unchanged.
 
-Redis is now required for inference. Connect/command waits are bounded at 500 ms. Outcome persistence failure logs a fixed event without exposing credentials or forcing a second billable call. Normal requests still lack a global deadline and stream idle timeout. Provider health UI and attempt accounting remain later work.
+Redis is now required for inference. Connect/command waits are bounded at 500 ms. Outcome persistence failure logs a fixed event without exposing credentials or forcing a second billable call. Normal requests now use the deadline layers below. Provider health UI and attempt accounting remain later work.
+
+## Timeout walkthrough
+
+1. Once validation/selection finishes, a 30-second establishment clock begins around fallback, circuit admission, retry waits and SDK calls. For ordinary completions it runs until the result returns; for streaming it stops at the first parsed upstream chunk, including internal usage-only events.
+2. Each SDK attempt gets ten seconds to produce a complete ordinary result or its first stream chunk. Before output, expiry is retryable and can consume the existing retry/fallback allowance, within the shared clock.
+3. Each later stream read gets a fresh 15-second idle limit. The timer is stopped before yielding, so client backpressure is not classified as provider idle time. The final upstream completion read is bounded too.
+4. Expiry aborts the corresponding transport signal and returns provider_timeout. A caller disconnect is cancellation. Shared-deadline cancellation is neutral for circuit health; an exhausted attempt timeout counts as a provider failure. The half-open probe retains its independent 30-second execution cap.
+5. Before HTTP output, exhausted timeouts return sanitized 504 JSON. After SSE starts, timeout sends an error event and closes without `[DONE]`, retry or provider switching.
+6. Completion, error or early consumer exit clears timers, removes wait listeners, aborts upstream and requests iterator cleanup. A noncooperative provider/iterator cannot hold the response open through ignored abort or stuck cleanup.
+
+The scope begins after authentication, parsing and validation. It is not an HTTP upload deadline. Active normal streams can continue beyond 30 seconds; total stream lifetime and downstream write deadlines are not implemented. The SDK retains its transport timeout. Gateway cancellation does not prove upstream work stopped or prevent charges; durable per-attempt accounting remains pending. No new configuration variables or dependencies are introduced.

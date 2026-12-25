@@ -166,11 +166,11 @@ Verification uses fake provider/store dependencies in isolated HTTP component te
 
 Streaming can fail over only before any upstream chunk, including usage-only chunks. Once an attempt yields anything, failures terminate that stream without switching providers. Empty streams count as retryable unavailability; exhaustion returns 503/provider_unavailable. If other attempts fail, the final sanitized failure determines the HTTP result. Responses retain the actual provider's returned model and usage. Failed attempts may incur upstream charges not represented in a successful completion's usage; durable attempt accounting remains budget work.
 
-Policy ranking and a global deadline remain pending. Shared circuit breakers are described below. Bounded retries/backoff are described below. Existing SDK timeouts and cancellation apply independently to each attempt. This feature does not complete the entire resilience requirement. Tests use fake providers; no live failover claim is made.
+Policy ranking remains pending; response-establishment and stream-idle deadlines are described below. Shared circuit breakers are described below. Bounded retries/backoff are described below. Existing SDK timeouts and cancellation apply independently to each attempt. This feature does not complete the entire resilience requirement. Tests use fake providers; no live failover claim is made.
 
 ## Provider retries and backoff
 
-The chat controller wraps each available adapter in `services/retry.service.ts` before handing it to the fallback service. The retry wrapper preserves the provider interface; fallback remains responsible for provider order. Each provider gets one original attempt and at most one retry. With two configured providers this bounds upstream calls to four per request. SDK internal retries remain disabled.
+The chat controller adds attempt timeouts to each adapter, then the circuit wrapper applies `services/retry.service.ts` for normal traffic before handing candidates to the fallback service. The retry wrapper preserves the provider interface; fallback remains responsible for provider order. Each provider gets one original attempt and at most one retry. With two configured providers this bounds upstream calls to four per request. SDK internal retries remain disabled.
 
 `services/retry-delay.ts` permits only sanitized retryable ProviderError failures. Its base is `200 * 2 ** retryIndex` milliseconds, plus bounded jitter of up to the base. Because only retry index zero is permitted, the normal delay is 200–400 ms. A finite nonnegative Retry-After increases that delay up to two seconds. A larger or invalid Retry-After skips that provider's retry and preserves the original failure for fallback/error handling; the gateway does not shorten the provider's requested wait. This two-second cap bounds waiting, not the overall request duration.
 
@@ -178,7 +178,7 @@ Cancellation interrupts the timer using the existing AbortSignal and stops retri
 
 Example: OpenAI returns 503 → wait 200–400 ms → retry OpenAI → if it fails again, select Gemini → at most one retry of Gemini. A 400/401 or unknown failure stops immediately. If OpenAI has already yielded a tool-call fragment, a later error closes the stream without retrying or switching providers.
 
-No new dependencies, environment settings, schema or routes. Existing ten-second SDK request timeouts apply to each attempt separately. There is no new global/stream-idle deadline. Shared circuit breakers now wrap the retry allowance. Transient failures may have incurred provider charges, so retries can increase expenditure; successful response usage still covers only the successful result. Durable attempt accounting and budget reservations remain unfinished. Retry tests inject fake providers, deterministic jitter and fake waits; cancellation tests exercise Bun's Node-compatible cancellable timer. No live provider tests were run.
+No new dependencies, environment settings, schema or routes. SDK request timeouts remain a transport safeguard; gateway deadlines now bound each attempt, the combined establishment phase, and stream idle waits. Shared circuit breakers now wrap the retry allowance. Transient failures may have incurred provider charges, so retries can increase expenditure; successful response usage still covers only the successful result. Durable attempt accounting and budget reservations remain unfinished. Retry tests inject fake providers, deterministic jitter and fake waits; cancellation tests exercise Bun's Node-compatible cancellable timer. No live provider tests were run.
 
 ## Shared provider circuit breakers
 
@@ -196,7 +196,23 @@ The closed provider/model configuration bounds key count; hashes have no TTL so 
 
 `bun run test` checks wrappers with injected fake stores/providers. `REDIS_COMPONENT_TEST_URL=redis://127.0.0.1:6379 bun run --cwd apps/gateway test:redis` checks the store directly using unique disposable keys (cleaned afterward), including two-client probe contention and stale-result fencing. CI provides an ephemeral Redis service for this command. This is isolated store verification, not gateway-to-provider E2E testing; no real LLM calls are made.
 
-Global normal-request/stream-idle deadlines, policy ranking, durable per-attempt accounting and provider-health dashboards remain unfinished.
+Policy ranking, durable per-attempt accounting and provider-health dashboards remain unfinished.
+
+## Provider timeouts
+
+`timeouts/deadline.ts` owns an abortable wait and timer; `timeouts/timeout.provider.ts` preserves the provider interface while bounding operations. No dependency, environment, database or API-shape changes are required. The limits are internal defaults, not client-controlled settings.
+
+Request flow: validation/chaos → 30-second response-establishment deadline → fallback → Redis circuit admission → normal retries or single recovery probe → attempt deadline → SDK. Each SDK attempt gets ten seconds to return a full non-streaming completion or its first parsed stream chunk. This includes headers/connect/body parsing for that attempt. The shared 30-second clock includes circuit admission, attempts and backoff; expiry aborts the active work and prevents further retries/fallback. It starts after validation/provider selection, not before authentication or request upload.
+
+For streams, the shared deadline stops at the first upstream chunk (including usage-only chunks, matching our conservative no-restart boundary). Every later `next()` gets a fresh 15-second idle allowance, including waiting for upstream completion after a final chunk. No timer runs while a yielded chunk waits on downstream consumption/backpressure. Active streams may outlive 30 seconds; there is no overall stream lifetime or slow-client write deadline. The existing half-open recovery probe still has its separate 30-second lifetime/60-second lease.
+
+Example: OpenAI stalls → ten-second attempt timeout → bounded backoff → one retry → Gemini fallback if time remains. At 30 seconds, establishment stops regardless of remaining candidates. After a chunk has been received, a stall ends the stream without replay. Upfront exhaustion is HTTP 504/provider_timeout; after SSE starts, the existing HTTP 200 stream carries a sanitized error and closes without `[DONE]`.
+
+Attempt timeouts are retryable provider failures and contribute to circuit health only when their request allowance is exhausted. Caller disconnects and the outer establishment deadline cancel the current provider allowance neutrally rather than blaming a model for the gateway-wide limit. Abort reasons distinguish timeout from cancellation despite the SDK normalizing an aborted transport as cancellation.
+
+Timed waits race against cancellation, so even an uncooperative promise cannot block the gateway response. Cleanup aborts upstream and requests iterator return without awaiting potentially stuck cleanup; late settlement/rejection is observed by the raced promise. This cannot guarantee that a remote provider stops billing or that arbitrary noncooperative application work stops executing. Attempt-level usage reconciliation remains separate accounting work.
+
+Tests use shortened injected wrapper policies, fake providers/stores, an injected SDK fetch and isolated Express HTTP checks. They verify timeout-driven retry/fallback, shared cancellation during backoff, circuit outcomes, streaming idle errors, renewal, consumer pauses, transport abort and bounded cleanup. No live provider or whole-system E2E verification is claimed.
 
 ## Workspace dependencies
 
