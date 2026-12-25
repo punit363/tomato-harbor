@@ -83,3 +83,11 @@ Provider authentication failures are upstream failures (502), not a rejection of
 Tests use the actual Express server and, in compatibility cases, the official OpenAI client against an ephemeral localhost port with fake identity/provider dependencies. Provider adapter tests separately exercise the SDK using injected fake fetch. No live provider, PostgreSQL, Redis or deployment end-to-end tests were run. Live provider calls require user permission under repository instructions.
 
 This slice does not implement per-team routing policies, retries/fallback, circuit breakers, rate enforcement, budgets, PII redaction, blocked topics, JSON repair, tracing, prompt registry or exact contest evaluation hooks. Full readiness remains 503. Keep the existing localhost default while those controls are being developed. Provider request timeouts exist; gateway-wide deadlines and active-stream idle timeouts are part of resilience work.
+
+## Request-scoped chaos testing
+
+Enable `ENABLE_EVAL_HOOKS=true`, then call `GET /api/eval/providers` to retrieve accepted provider names. Submit an authenticated chat request with `X-Tomato-Chaos: fail-provider=<name>` to treat that provider as unavailable for this request. The remaining configured provider is used instead; explicit model requests are also redirected. Normal requests keep their original selection.
+
+Discovery returns 404 when hooks are disabled. Disabled chaos headers are ignored. Enabled malformed/unknown headers return 400 with `invalid_chaos_header` without echoing input. If exclusion leaves no available provider, chat returns 503 with `provider_unavailable`. This changes no shared health state and performs no real failed-provider attempt. It does not yet test runtime retries or circuit-breaker behavior.
+
+The evaluation team-creation endpoint is not implemented in this slice because its budget and blocked-topic parameters still lack backing enforcement.

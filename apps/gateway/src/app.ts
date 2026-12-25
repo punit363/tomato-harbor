@@ -11,6 +11,7 @@ import { createHealthRouter } from "./routes/health.routes.js";
 import { createIdentityRouter } from "./routes/identity.routes.js";
 import { createTeamsRouter } from "./routes/teams.routes.js";
 
+import { createEvaluationRouter } from "./routes/evaluation.routes.js";
 import { createChatRouter } from "./routes/chat.routes.js";
 import { configuredProviders } from "./services/chat.service.js";
 import type { LLMProvider } from "./providers/provider.types.js";
@@ -33,9 +34,13 @@ export const buildApp = (
   app.use("/v1", createAuthenticationMiddleware("team", config, store));
   app.use(express.json({ limit: 1_048_576 }));
 
+  if (config.ENABLE_EVAL_HOOKS) {
+    app.use("/api/eval", createEvaluationRouter(providers));
+  }
+
   app.use("/api/admin/teams", createTeamsRouter(store));
   app.use("/v1", createIdentityRouter());
-  app.use("/v1", createChatRouter(providers));
+  app.use("/v1", createChatRouter(providers, config.ENABLE_EVAL_HOOKS));
 
   app.use(notFound);
   app.use(createErrorHandler(config));

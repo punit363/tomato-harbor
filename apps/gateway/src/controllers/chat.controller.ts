@@ -1,12 +1,19 @@
 import type { RequestHandler } from "express";
 import type { ChatRequest, LLMProvider } from "../providers/provider.types.js";
 import { chatCompletionSchema } from "../validation/chat.schemas.js";
+import {
+  availableForRequest,
+  readChaosProvider,
+} from "../services/chaos.service.js";
 import { selectProvider } from "../services/chat.service.js";
 import { chatError } from "../utils/chat-errors.js";
 import { streamChat, writeSSE } from "../streaming/chat-stream.js";
 
 export const createChatCompletion =
-  (providers: readonly LLMProvider[]): RequestHandler =>
+  (
+    providers: readonly LLMProvider[],
+    enableEvaluationHooks = false,
+  ): RequestHandler =>
   async (request, reply) => {
     const parsed = chatCompletionSchema.safeParse(request.body);
 
@@ -23,14 +30,38 @@ export const createChatCompletion =
     }
 
     const { model, stream, stream_options, ...input } = parsed.data;
-    const provider = selectProvider(providers, model);
+    const chaosHeader = enableEvaluationHooks
+      ? request.get("x-tomato-chaos")
+      : undefined;
+    const failedProvider = readChaosProvider(chaosHeader, providers);
+
+    if (chaosHeader !== undefined && !failedProvider) {
+      reply.status(400).json({
+        error: {
+          message: "Invalid chaos configuration.",
+          type: "invalid_request_error",
+          code: "invalid_chaos_header",
+          param: null,
+        },
+      });
+      return;
+    }
+
+    const provider = selectProvider(
+      availableForRequest(providers, failedProvider),
+      model,
+    );
 
     if (!provider) {
       reply.status(503).json({
         error: {
-          message: "No model provider is configured.",
+          message: failedProvider
+            ? "No alternate model provider is available."
+            : "No model provider is configured.",
           type: "server_error",
-          code: "inference_not_configured",
+          code: failedProvider
+            ? "provider_unavailable"
+            : "inference_not_configured",
           param: null,
         },
       });

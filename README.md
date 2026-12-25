@@ -136,7 +136,17 @@ Code follows `app.ts` → `routes/chat.routes.ts` → `controllers/chat.controll
 
 Known configured model IDs select their provider. `auto` and unknown IDs currently choose the first configured provider: OpenAI, then Gemini. This is temporary priority selection, not team-policy routing or automatic fallback. Neither provider being configured returns 503. `/readyz` intentionally remains 503 until the remaining platform checks are implemented.
 
-The component suite includes official SDK calls to this single HTTP service using fake identity/provider dependencies, incremental streaming, tool metadata, backpressure, disconnect cancellation, and pre/post-output errors. These tests do not call real providers, Redis or PostgreSQL and do not establish live model compatibility. Budgets, RPM enforcement, PII protection, prompt resolution, evaluation hooks, traces and resilience remain later features.
+The component suite includes official SDK calls to this single HTTP service using fake identity/provider dependencies, incremental streaming, tool metadata, backpressure, disconnect cancellation, and pre/post-output errors. These tests do not call real providers, Redis or PostgreSQL and do not establish live model compatibility. Budgets, RPM enforcement, PII protection, prompt resolution, evaluation team creation, traces and resilience remain later features. Provider discovery and request-local chaos hooks are described below.
+
+## Provider evaluation hooks
+
+With `ENABLE_EVAL_HOOKS=true`, `GET /api/eval/providers` publicly returns configured provider names as `{ "providers": ["openai", "gemini"] }`. Missing provider configurations are omitted. The response is not cached. With the flag disabled, this route returns 404.
+
+Authenticated chat requests can use `X-Tomato-Chaos: fail-provider=openai` (or a name returned by discovery). The gateway excludes that provider for this request only and selects a configured alternative, even if the request explicitly named the failed provider's model. Both JSON and streaming responses follow this behavior. The excluded adapter is not called, no shared provider health is changed, and subsequent requests retain normal selection. If no alternative is configured, the request returns a sanitized 503. Invalid enabled chaos headers return 400; when hooks are disabled, the header is ignored.
+
+This is the contest's forced-unavailability path, not runtime failure recovery. Provider 429/5xx retries, backoff, circuit breakers and per-team routing are still pending. Future caching must not hide chaos requests. `POST /api/eval/team` is also pending: budget and blocked-topic settings need backing storage and enforcement before that endpoint can truthfully honor its contract. Administrator team creation remains unchanged and authenticated.
+
+Verification uses fake provider/store dependencies in isolated HTTP component tests. No live provider outage tests or paid API calls were run.
 
 ## Workspace dependencies
 
