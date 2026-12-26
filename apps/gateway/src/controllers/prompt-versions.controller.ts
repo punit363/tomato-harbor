@@ -40,6 +40,7 @@ export const promptVersionController =
       (body && !body.success)
     ) {
       reply.status(400).json({ error: { code: "invalid_prompt_version" } });
+
       return;
     }
 
@@ -61,10 +62,12 @@ export const promptVersionController =
           reply
             .status(409)
             .json({ error: { code: "prompt_version_conflict" } });
+
           return;
         }
         if (!saved) {
           reply.status(404).json({ error: { code: "prompt_not_found" } });
+
           return;
         }
 
@@ -72,6 +75,7 @@ export const promptVersionController =
           ...saved,
           variables: compilePrompt(saved.template).variables,
         });
+
         return;
       }
 
@@ -83,6 +87,7 @@ export const promptVersionController =
             query.data.after,
           ),
         );
+
         return;
       }
 
@@ -94,6 +99,7 @@ export const promptVersionController =
 
       if (!saved) {
         reply.status(404).json({ error: { code: "prompt_version_not_found" } });
+
         return;
       }
 

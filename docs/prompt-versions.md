@@ -1,6 +1,6 @@
 # Immutable prompt versions
 
-Task 4.02 adds numbered immutable bodies while retaining the existing template name/initial source. Existing templates are backfilled as v1 with identical source and timestamps in migrations 0025/0026. New template creation atomically inserts v1. Unversioned read/render remains v1 in this slice; promotion is task 4.03.
+Task 4.02 adds numbered immutable bodies while retaining the existing template name/initial source. Existing templates are backfilled as v1 with identical source and timestamps in migrations 0025/0026. A locked backfill and database INSERT trigger initialize v1 atomically, including templates created by a previous gateway release during deployment. New template creation remains idempotent. Unversioned read/render remains v1 in this slice; promotion is task 4.03.
 
 Admin POST `/api/admin/teams/:teamId/prompts/:name/versions` accepts `{ "expectedLatestVersion": 1, "template": "New instructions: {{issue}}" }`. The active team and template are locked in a consistent order; only one concurrent author with the same expected latest version succeeds. Stale retries return 409 rather than accidentally creating another version. A successful create returns the allocated version; clients reload metadata after a conflict or uncertain response. Creating identical text with a new expected version intentionally creates another immutable version.
 
