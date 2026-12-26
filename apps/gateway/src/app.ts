@@ -25,6 +25,7 @@ import {
   unavailableRateLimitStore,
   type RateLimitStore,
 } from "./rate-limits/rate-limit.types.js";
+import { createPricingRouter } from "./routes/pricing.routes.js";
 
 export const buildApp = (
   config: GatewayConfig,
@@ -50,6 +51,10 @@ export const buildApp = (
     app.use("/api/eval", createEvaluationRouter(providers));
   }
 
+  app.use(
+    "/api/admin/pricing",
+    createPricingRouter(config.PRICING_CONFIG_JSON),
+  );
   app.use("/api/admin/teams", createTeamsRouter(store));
   app.use("/v1", createIdentityRouter());
   app.use(

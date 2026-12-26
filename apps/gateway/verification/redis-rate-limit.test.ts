@@ -10,6 +10,7 @@ import {
 
 const url = process.env.REDIS_COMPONENT_TEST_URL;
 const verify = url ? test : test.skip;
+
 const fixture = async () => {
   const first = new RedisClient(url!);
   const second = new RedisClient(url!);
@@ -24,6 +25,7 @@ const fixture = async () => {
   const keys = [rateLimitKey(identity)];
   const store = createRedisRateLimitStore(first);
   const other = createRedisRateLimitStore(second);
+
   const cleanup = async () => {
     try {
       await first.send("DEL", keys);
@@ -32,6 +34,7 @@ const fixture = async () => {
       second.close();
     }
   };
+
   const now = async () => {
     const time = (await first.send("TIME", [])) as string[];
 
