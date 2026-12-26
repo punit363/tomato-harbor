@@ -6,6 +6,16 @@ import type { RoutingTraceFields } from "../routing/response-attribution.js";
 import type { TraceEvent, TraceSink } from "./trace.events.js";
 
 export interface TraceContext {
+  cache?: Pick<
+    TraceEvent,
+    | "cacheExact"
+    | "cacheSemantic"
+    | "cacheLookupMs"
+    | "cacheEmbeddingAttempts"
+    | "cacheEstimateMethod"
+    | "cacheGrossOutputNanorupees"
+    | "cacheEstimatePricingVersion"
+  >;
   sink: TraceSink;
   requestId: string;
   identity: () => { teamId: string; keyId: string } | null;
@@ -70,6 +80,7 @@ export const emitTrace = (
             ...context.topics,
             ...context.schema,
             ...context.repair,
+            ...context.cache,
           }
         : {}),
       ...fields,

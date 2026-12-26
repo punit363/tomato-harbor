@@ -43,6 +43,7 @@ export interface ObservabilityStore {
   summary: (input: ObservationWindow) => Promise<{
     traffic: TrafficSummary;
     confirmedSpend: SpendTotals;
+    cache?: { stages: CacheStageMetrics[]; totals: CacheTotals };
   }>;
   spend: (
     input: ObservationWindow & { limit: number; afterTeamId?: string },
@@ -50,4 +51,22 @@ export interface ObservabilityStore {
     items: (SpendTotals & { teamId: string })[];
     nextTeamId: string | null;
   }>;
+}
+
+export interface CacheStageMetrics {
+  stage: "exact" | "semantic";
+  observed: string;
+  hits: string;
+  misses: string;
+  bypasses: string;
+  unavailable: string;
+  hitRate: number | null;
+}
+export interface CacheTotals {
+  latencySamples: string;
+  p50LookupMs: number | null;
+  p95LookupMs: number | null;
+  estimatedHitSamples: string;
+  estimatedGrossOutputNanorupees: string | null;
+  embeddingAttempts: string;
 }

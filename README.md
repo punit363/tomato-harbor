@@ -503,3 +503,5 @@ After eligible exact misses, the gateway can use existing Gemini embeddings and 
 Cache TTL and semantic similarity can be configured through the existing admin API; see [per-team cache settings](docs/cache-settings.md).
 
 [Team and prompt isolation](docs/cache-prompt-isolation.md) binds both cache paths to authenticated team, prompt labels and actual instruction context.
+
+[Cache metrics](docs/cache-metrics.md) expose persisted stage outcomes, hit rates, lookup latency and explicitly approximate gross output-cost estimates through existing admin analytics.

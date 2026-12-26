@@ -1,6 +1,19 @@
 import { z } from "zod";
 
 export const traceEventSchema = z.strictObject({
+  cacheExact: z.enum(["hit", "miss", "bypass", "unavailable"]).optional(),
+  cacheSemantic: z.enum(["hit", "miss", "bypass", "unavailable"]).optional(),
+  cacheLookupMs: z.number().finite().min(0).max(300000).optional(),
+  cacheEmbeddingAttempts: z.number().int().min(0).max(1).optional(),
+  cacheEstimateMethod: z.literal("utf8_output_div4_v1").optional(),
+  cacheGrossOutputNanorupees: z
+    .string()
+    .regex(/^\d{1,30}$/)
+    .optional(),
+  cacheEstimatePricingVersion: z
+    .string()
+    .regex(/^pricing-v1-[a-f0-9]{64}$/)
+    .optional(),
   schemaVersion: z.literal(1),
   eventId: z.uuid(),
   requestId: z.uuid(),
