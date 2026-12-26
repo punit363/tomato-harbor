@@ -99,3 +99,5 @@ export {
   CacheSettingsError,
   type CacheSettingsStore,
 } from "./cache-settings/cache-settings.types.js";
+
+export { createDirectoryStore, type DirectoryStore } from "./directory.js";

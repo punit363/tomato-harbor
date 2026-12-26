@@ -8,7 +8,8 @@
     "build": "bun --bun next build",
     "start": "bun --bun next start",
     "lint": "bun --bun eslint --max-warnings 0",
-    "check-types": "bun --bun next typegen && bun --bun tsc --noEmit"
+    "check-types": "bun --bun next typegen && bun --bun tsc --noEmit",
+    "test": "bun --no-env-file test ./test"
   },
   "dependencies": {
     "@repo/ui": "workspace:*",
