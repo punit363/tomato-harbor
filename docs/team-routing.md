@@ -83,7 +83,7 @@ Quality selection uses operator-configured scores only. No evaluation runs or me
 
 ## Request flow and resilience
 
-1. Existing authentication and per-key RPM checks run, then the chat body and optional route label are validated.
+1. Existing authentication and per-key RPM checks run, then the chat body and optional route label are validated. Cancellation listeners are installed before awaiting policy/latency reads; a disconnect prevents subsequent admission or provider execution.
 2. `resolveRouting` reads the active team's policy snapshot. Storage failure fails closed with 503; it never silently reverts to unrestricted priority. There is no local configuration cache, so a successful policy update applies to subsequent requests without a restart.
 3. `rankProviders` intersects allowed candidates with the running registry, checks billing capability, orders the eligible candidates and applies an allowed explicit-model preference.
 4. Attribution captures this ranked preference and policy revision before chaos exclusion. The chaos hook can only remove candidates. Circuit admission checks occur before each provider execution; open circuits are handled by existing retryable fallback without calling that provider.
@@ -103,6 +103,6 @@ No new service, framework, ORM, dependency or runtime environment variable is in
 
 ## Verification
 
-The single-service HTTP tests use fake identity/policy/budget/provider dependencies and cover two authenticated teams, route/default isolation, streaming/non-streaming ranking, scores, observation fallbacks, admin authorization/validation, optimistic revision errors, explicit/disallowed/unknown models, and allowlist-preserving fallback/chaos. Ranking unit tests cover exact quotes, ties, output-cap eligibility, identical model names at different providers and invalid telemetry.
+The single-service HTTP tests use fake identity/policy/budget/provider dependencies and cover two authenticated teams, route/default isolation, streaming/non-streaming ranking, scores, observation fallbacks, admin authorization/validation, optimistic revision errors, explicit/disallowed/unknown models, and allowlist-preserving fallback/chaos. Dedicated disconnect regressions reproduce the pre-fix race during pending policy and latency lookups and verify no budget reservation or provider call occurs after cancellation. Ranking unit tests cover exact quotes, ties, output-cap eligibility, identical model names at different providers and invalid telemetry.
 
 Independent PostgreSQL component tests cover durable reads, atomic complete updates, two-client revision conflicts, inactive/missing teams, JSON/revision invariants, recent successful-attempt median selection and deduplication/time/model exclusions, and persisted policy trace fields. CI runs `test:routing` after migrations, using `ROUTING_COMPONENT_TEST_URL`; this is a test-only connection setting. No paid provider calls or cross-service end-to-end verification are required or claimed.

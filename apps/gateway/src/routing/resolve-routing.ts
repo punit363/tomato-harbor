@@ -17,6 +17,7 @@ export const resolveRouting = async (input: {
   store?: RoutingStore;
   catalog?: PricingCatalog;
   limits?: ModelLimits;
+  signal?: AbortSignal;
 }) => {
   if (
     input.route !== undefined &&
@@ -30,6 +31,8 @@ export const resolveRouting = async (input: {
   const saved = await input.store.get(input.teamId).catch(() => {
     throw new RoutingError("routing_unavailable", 503);
   });
+
+  input.signal?.throwIfAborted();
 
   if (!saved) throw new RoutingError("routing_unavailable", 503);
 
