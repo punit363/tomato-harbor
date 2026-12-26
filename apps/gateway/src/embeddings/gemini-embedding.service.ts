@@ -157,7 +157,10 @@ export const createGeminiEmbeddings = (options: {
               : new EmbeddingError("embedding_unavailable");
 
         if (failure.code === "embedding_rate_limited")
-          cooldownUntil = clock() + (failure.retryAfterMs ?? 60000);
+          cooldownUntil = Math.max(
+            cooldownUntil,
+            clock() + (failure.retryAfterMs ?? 60000),
+          );
 
         throw failure;
       } finally {

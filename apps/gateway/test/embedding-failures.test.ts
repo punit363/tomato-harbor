@@ -236,3 +236,71 @@ test("network exceptions never retain private transport errors or credentials", 
     return true;
   });
 });
+
+for (const delays of [
+  [60, 1],
+  [1, 60],
+]) {
+  test(`concurrent 429 responses preserve the longest outstanding cooldown: ${delays.join(" then ")}`, async () => {
+    const replies = [
+      Promise.withResolvers<Response>(),
+      Promise.withResolvers<Response>(),
+    ];
+    let now = 0;
+    let requests = 0;
+    const f = fixture(
+      async (operation) => {
+        const index = requests++;
+
+        return index < 2
+          ? replies[index]!.promise
+          : Response.json(
+              operation === "countTokens"
+                ? { totalTokens: 1 }
+                : { embedding: { values: values() } },
+            );
+      },
+      { now: () => now },
+    );
+    const first = assert.rejects(
+      f.service.embed("First"),
+      embeddingCode("embedding_rate_limited"),
+    );
+    const second = assert.rejects(
+      f.service.embed("Second"),
+      embeddingCode("embedding_rate_limited"),
+    );
+
+    await sleep(1);
+    assert.equal(f.calls.length, 2);
+    replies[0]!.resolve(
+      new Response(null, {
+        status: 429,
+        headers: { "retry-after": String(delays[0]) },
+      }),
+    );
+    await first;
+
+    now = 10;
+    replies[1]!.resolve(
+      new Response(null, {
+        status: 429,
+        headers: { "retry-after": String(delays[1]) },
+      }),
+    );
+    await second;
+
+    now = 2000;
+
+    await assert.rejects(
+      f.service.embed("Still cooling down"),
+      embeddingCode("embedding_rate_limited"),
+    );
+    assert.equal(f.calls.length, 2);
+
+    now = 60011;
+
+    await f.service.embed("Cooldown finished");
+    assert.equal(f.calls.length, 4);
+  });
+}
