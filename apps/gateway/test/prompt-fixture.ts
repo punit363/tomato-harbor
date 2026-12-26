@@ -55,6 +55,7 @@ export const promptFixture = () => {
 
       return row;
     },
+
     get: async (team, name) => rows.get(`${team}:${name}`),
     addVersion: async (team, name, expected, template) => {
       const saved = versions.get(`${team}:${name}`);
@@ -74,6 +75,7 @@ export const promptFixture = () => {
 
       return row;
     },
+
     getVersion: async (team, name, version) =>
       versions.get(`${team}:${name}`)?.find((row) => row.version === version),
     listVersions: async (team, name, after = 0) => ({
@@ -113,6 +115,7 @@ export const promptFixture = () => {
 
       return changed;
     },
+
     listPromotions: async (team, name, after = 0) => ({
       items: (history.get(`${team}:${name}`) ?? []).filter(
         (row) => row.revision > after,
