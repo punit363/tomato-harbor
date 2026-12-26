@@ -19,7 +19,7 @@ export const negativeCacheReason = (text: string) => {
     /\b(?:my|mine|your|our|their|customer|order|account|status|today|yesterday|tomorrow)\b/u.test(
       normalized,
     ) &&
-    !/^what are the customer support hours\?$/.test(normalized.trim())
+    publicFaqIntent(text) !== "support-hours"
   )
     return "personal_or_mutable" as const;
   if (

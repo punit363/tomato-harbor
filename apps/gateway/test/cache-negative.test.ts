@@ -40,6 +40,7 @@ test("reviewed positives retain intent and finite denial reasons never contain r
     "How long does a refund take?",
     "When are refunds usually processed?",
     "What are the customer support hours?",
+    "When is customer support generally available?",
   ]) {
     assert.equal(
       cacheAdmission({ messages: [{ role: "user", content }] }).allowed,
