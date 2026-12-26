@@ -8,9 +8,11 @@ import { beginCircuit } from "./circuit-execution.js";
 export const providerWithCircuit = (
   provider: LLMProvider,
   store: CircuitStore,
+  options: { retry?: boolean } = {},
 ): LLMProvider => {
   const key = circuitKey(provider);
-  const normal = providerWithRetry(provider);
+  const normal =
+    options.retry === false ? provider : providerWithRetry(provider);
 
   return {
     name: provider.name,

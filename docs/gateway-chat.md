@@ -45,7 +45,7 @@ To stream, set `stream: true` and iterate over the returned events. To receive t
 | `model`, `messages` | Required nonempty model and message list.                                                                                                                                           |
 | Message roles       | `system`, `developer`, `user`, `assistant`, `tool`. Text strings and text parts; user content also accepts image URL parts.                                                         |
 | Tools               | Function definitions, function tool calls, tool results, named/automatic/required tool choice and parallel-tool setting. The application executes tools; the gateway forwards them. |
-| Structured output   | `response_format` text, JSON object or JSON Schema. Locally validated with Ajv; schema streams are buffered. Automatic repair is separate work.                                     |
+| Structured output   | `response_format` text, JSON object or JSON Schema. Locally validated with Ajv; schema streams are buffered. One guarded repair retry is supported.                                 |
 | Streaming           | Boolean `stream`; optional `stream_options.include_usage` when streaming.                                                                                                           |
 | Generation options  | `max_tokens`, `max_completion_tokens`, `temperature`, `top_p`, `frequency_penalty`, `presence_penalty`, `stop`, `seed`, `n`, `user`, `reasoning_effort`.                            |
 
@@ -84,7 +84,7 @@ Provider authentication failures are upstream failures (502), not a rejection of
 
 Tests use the actual Express server and, in compatibility cases, the official OpenAI client against an ephemeral localhost port with fake identity/provider dependencies. Provider adapter tests separately exercise the SDK using injected fake fetch. No live provider, PostgreSQL, Redis or deployment end-to-end tests were run. Live provider calls require user permission under repository instructions.
 
-Team routing policies and tracing are now connected; see their dedicated guides. Input PII redaction is connected as described in [PII redaction](pii-redaction.md). Team [blocked-topic policies](blocked-topics.md) are now enforced before redaction. [JSON Schema validation](output-schema-validation.md) is connected. Automatic repair, prompt registry and exact contest evaluation-team hooks remain separate work. Full readiness remains 503. Keep the existing localhost default while those controls are being developed. Attempt, response-establishment and active-stream idle deadlines are described below.
+Team routing policies and tracing are now connected; see their dedicated guides. Input PII redaction is connected as described in [PII redaction](pii-redaction.md). Team [blocked-topic policies](blocked-topics.md) are now enforced before redaction. [JSON Schema validation](output-schema-validation.md) is connected. [One automatic repair attempt](schema-repair.md) is connected. Prompt registry and exact contest evaluation-team hooks remain separate work. Full readiness remains 503. Keep the existing localhost default while those controls are being developed. Attempt, response-establishment and active-stream idle deadlines are described below.
 
 ## Request-scoped chaos testing
 

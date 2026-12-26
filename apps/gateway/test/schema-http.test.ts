@@ -157,7 +157,13 @@ for (const stream of [false, true]) {
       assert.equal(response.json().error.code, "schema_output_invalid");
       assert.equal(record.state, "settled");
       assert.equal(record.settlement?.tokens, 12n);
-      assert.equal(f.calls(), 1);
+      assert.equal(f.calls(), 2);
+      assert.equal(f.budgets.records.size, 2);
+      assert.ok(
+        [...f.budgets.records.values()].every(
+          (item) => item.state === "settled",
+        ),
+      );
       assert.doesNotMatch(
         response.body,
         /private-invalid-output|data:|\[DONE\]/,

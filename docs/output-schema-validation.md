@@ -55,7 +55,7 @@ The stream buffer permits at most 8,192 chunks and 1 MiB of serialized events; v
 5. `OutputValidator.completion` or `validatedStream` rejects incomplete/nonconforming answers. Schema validation failures sit outside provider retry/fallback, avoiding unrequested extra billable attempts or unhealthy circuit marks.
 6. On success, the original answer is delivered. On failure, a fixed error is returned without schema, output, field paths or Ajv diagnostics. Provider costs are not refunded because its output was invalid.
 
-If the buffer overflows, a client disconnects or upstream work stops before usage is confirmed, existing uncertain-usage reservations remain held for reconciliation. Early iterator closure cancels/cleans up the provider path. Client cancellation during admission terminates the worker and cannot proceed to provider work. Cancellation during output validation cannot emit buffered content. No automatic repair call is made in this task; the required one-repair retry is the following slice.
+If the buffer overflows, a client disconnects or upstream work stops before usage is confirmed, existing uncertain-usage reservations remain held for reconciliation. Early iterator closure cancels/cleans up the provider path. Client cancellation during admission terminates the worker and cannot proceed to provider work. Cancellation during output validation cannot emit buffered content. Task 3.14 now adds [one guarded repair generation](schema-repair.md) for eligible JSON syntax/schema failures. Noneligible failures still terminate immediately.
 
 ## Errors and observations
 

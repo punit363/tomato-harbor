@@ -1,3 +1,4 @@
+import { safeSchemaFeedback } from "./repair-feedback.js";
 import { Worker } from "node:worker_threads";
 import { SchemaValidationError } from "./schema-error.js";
 
@@ -73,13 +74,28 @@ export const createSchemaJobRunner = (
         worker.stdout?.resume();
         worker.stderr?.resume();
         worker.once("message", (outcome: unknown) => {
+          const feedback =
+            outcome === "invalid_json"
+              ? "invalid_json"
+              : outcome &&
+                  typeof outcome === "object" &&
+                  "outcome" in outcome &&
+                  outcome.outcome === "schema_mismatch"
+                ? safeSchemaFeedback(
+                    "keyword" in outcome ? outcome.keyword : undefined,
+                  )
+                : undefined;
           const failure =
             outcome === "ok"
               ? undefined
               : outcome === "invalid_schema"
                 ? new SchemaValidationError("schema_invalid", 400)
-                : outcome === "invalid_output"
-                  ? new SchemaValidationError("schema_output_invalid", 502)
+                : outcome === "invalid_output" || feedback
+                  ? new SchemaValidationError(
+                      "schema_output_invalid",
+                      502,
+                      feedback,
+                    )
                   : outcome === "limit"
                     ? new SchemaValidationError(
                         job.content === undefined
