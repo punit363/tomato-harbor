@@ -11,6 +11,22 @@ export const traceEventSchema = z.strictObject({
   attemptId: z.uuid().optional(),
   reservationId: z.uuid().optional(),
   provider: z.enum(["openai", "gemini"]).optional(),
+  responseModelHash: z
+    .string()
+    .regex(/^[a-f0-9]{64}$/)
+    .optional(),
+  requestedModelHash: z
+    .string()
+    .regex(/^[a-f0-9]{64}$/)
+    .optional(),
+  preferredProvider: z.enum(["openai", "gemini"]).optional(),
+  preferredModelHash: z
+    .string()
+    .regex(/^[a-f0-9]{64}$/)
+    .optional(),
+  fallback: z.boolean().optional(),
+  fallbackAttempted: z.boolean().optional(),
+  routeAttempts: z.number().int().nonnegative().safe().optional(),
   modelHash: z
     .string()
     .regex(/^[a-f0-9]{64}$/)

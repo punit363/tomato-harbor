@@ -35,3 +35,11 @@ export interface LLMProvider {
     signal?: AbortSignal,
   ) => AsyncIterable<ChatCompletionChunk>;
 }
+
+export interface RoutingObserver {
+  attempt: (provider: Pick<LLMProvider, "name" | "model">) => void;
+  response: (
+    provider: Pick<LLMProvider, "name" | "model">,
+    responseModel: string,
+  ) => void;
+}

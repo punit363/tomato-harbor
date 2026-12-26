@@ -1,4 +1,7 @@
-import type { LLMProvider } from "../providers/provider.types.js";
+import type {
+  LLMProvider,
+  RoutingObserver,
+} from "../providers/provider.types.js";
 import { ProviderError } from "../providers/provider-error.js";
 import { selectProvider } from "./chat.service.js";
 
@@ -8,6 +11,7 @@ const canFailOver = (error: unknown, signal?: AbortSignal): boolean =>
 export const providerWithFallback = (
   providers: readonly LLMProvider[],
   model: string,
+  observer?: RoutingObserver,
 ): LLMProvider | undefined => {
   const preferred = selectProvider(providers, model);
 
@@ -32,9 +36,14 @@ export const providerWithFallback = (
     complete: async (request, signal) => {
       for (const [index, provider] of candidates.entries()) {
         signal?.throwIfAborted();
+        observer?.attempt(provider);
 
         try {
-          return await provider.complete(request, signal);
+          const result = await provider.complete(request, signal);
+
+          observer?.response(provider, result.model);
+
+          return result;
         } catch (error) {
           if (!canFailOver(error, signal) || index === candidates.length - 1) {
             throw error;
@@ -50,9 +59,12 @@ export const providerWithFallback = (
         let emitted = false;
 
         signal?.throwIfAborted();
+        observer?.attempt(provider);
 
         try {
           for await (const chunk of provider.stream(request, signal)) {
+            if (!emitted) observer?.response(provider, chunk.model);
+
             emitted = true;
             yield chunk;
           }

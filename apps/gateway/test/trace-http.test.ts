@@ -398,6 +398,8 @@ test("client disconnect emits one cancelled request and retains unknown budget m
       signal: controller.signal,
     },
   );
+  assert.equal(response.headers.get("x-tomato-provider"), "openai");
+
   const reader = response.body!.getReader();
 
   await reader.read();
@@ -414,6 +416,10 @@ test("client disconnect emits one cancelled request and retains unknown budget m
   assert.equal(
     events.find((event) => event.kind === "request")?.status,
     "cancelled",
+  );
+  assert.equal(
+    events.find((event) => event.kind === "request")?.provider,
+    "openai",
   );
   assert.equal(
     events.find((event) => event.kind === "budget")?.status,

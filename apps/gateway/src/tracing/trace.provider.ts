@@ -2,6 +2,11 @@ import { createHash, randomUUID } from "node:crypto";
 import type { LLMProvider } from "../providers/provider.types.js";
 import { emitTrace, traceContext, traceFailure } from "./trace.context.js";
 
+const reportedModelHash = (model: unknown) =>
+  typeof model === "string"
+    ? createHash("sha256").update(model).digest("hex")
+    : undefined;
+
 export const providerWithTrace = (provider: LLMProvider): LLMProvider => {
   const modelHash = createHash("sha256").update(provider.model).digest("hex");
   const begin = () => {
@@ -11,9 +16,12 @@ export const providerWithTrace = (provider: LLMProvider): LLMProvider => {
 
     parent.sequence.value += 1;
 
+    const preferred = parent.routing?.().preferredProvider;
+
     return {
       context: { ...parent, attemptId: randomUUID() },
       ordinal: parent.sequence.value,
+      fallback: preferred ? provider.name !== preferred : undefined,
       start: performance.now(),
     };
   };
@@ -29,9 +37,14 @@ export const providerWithTrace = (provider: LLMProvider): LLMProvider => {
       return traceContext.run(attempt.context, async () => {
         let status: "success" | "error" | "cancelled" = "success";
         let errorCode: ReturnType<typeof traceFailure>;
+        let responseModelHash: string | undefined;
 
         try {
-          return await provider.complete(request, signal);
+          const result = await provider.complete(request, signal);
+
+          responseModelHash = reportedModelHash(result.model);
+
+          return result;
         } catch (error) {
           status = signal?.aborted ? "cancelled" : "error";
           errorCode = traceFailure(error);
@@ -41,7 +54,9 @@ export const providerWithTrace = (provider: LLMProvider): LLMProvider => {
             kind: "attempt",
             provider: provider.name,
             modelHash,
+            responseModelHash,
             ordinal: attempt.ordinal,
+            fallback: attempt.fallback,
             status,
             errorCode,
             durationMs: performance.now() - attempt.start,
@@ -64,6 +79,7 @@ export const providerWithTrace = (provider: LLMProvider): LLMProvider => {
       let status: "success" | "error" | "cancelled" = "cancelled";
       let errorCode: ReturnType<typeof traceFailure>;
       let firstChunkMs: number | undefined;
+      let responseModelHash: string | undefined;
 
       try {
         for (;;) {
@@ -78,7 +94,11 @@ export const providerWithTrace = (provider: LLMProvider): LLMProvider => {
             break;
           }
 
-          firstChunkMs ??= performance.now() - attempt.start;
+          if (firstChunkMs === undefined) {
+            firstChunkMs = performance.now() - attempt.start;
+            responseModelHash = reportedModelHash(result.value.model);
+          }
+
           yield result.value;
         }
       } catch (error) {
@@ -94,7 +114,9 @@ export const providerWithTrace = (provider: LLMProvider): LLMProvider => {
               kind: "attempt",
               provider: provider.name,
               modelHash,
+              responseModelHash,
               ordinal: attempt.ordinal,
+              fallback: attempt.fallback,
               status,
               errorCode,
               firstChunkMs,
