@@ -55,3 +55,10 @@ export {
   type TraceRejectionInput,
   type TraceRejectionReason,
 } from "./traces.js";
+
+export { createObservabilityStore } from "./observability/observability.store.js";
+export type {
+  ObservabilityStore,
+  ObservationWindow,
+  TraceSearch,
+} from "./observability/observability.types.js";
