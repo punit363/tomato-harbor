@@ -501,3 +501,5 @@ The gateway can reuse eligible public FAQ responses through the existing Redis d
 After eligible exact misses, the gateway can use existing Gemini embeddings and scoped PostgreSQL answer bindings to reuse reviewed FAQ paraphrases. See [semantic-cache flow, migrations and limits](docs/semantic-cache.md) for context isolation, initial threshold, fixed expiry, quotas and verification.
 
 Cache TTL and semantic similarity can be configured through the existing admin API; see [per-team cache settings](docs/cache-settings.md).
+
+[Team and prompt isolation](docs/cache-prompt-isolation.md) binds both cache paths to authenticated team, prompt labels and actual instruction context.
