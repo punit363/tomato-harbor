@@ -10,6 +10,7 @@ const main = async () => {
   const redis = createWorkerRedis(config.REDIS_URL);
   const controller = new AbortController();
   let watchdog: ReturnType<typeof setTimeout> | undefined;
+
   const stop = () => {
     if (controller.signal.aborted) return;
 
@@ -30,6 +31,7 @@ const main = async () => {
     createTraceStream(redis, config.consumer),
     createTraceStore(database.db),
   );
+
   const report = setInterval(
     () =>
       console.info(

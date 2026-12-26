@@ -4,6 +4,7 @@ export interface StreamMessage {
   id: string;
   fields: string[];
 }
+
 export interface TraceStream {
   initialize: () => Promise<void>;
   read: () => Promise<StreamMessage[]>;
@@ -22,7 +23,9 @@ const redisList = (input: unknown): unknown[] => {
     Object.keys(input).length === 0
   )
     return [];
+
   if (!Array.isArray(input)) throw new Error("Invalid stream response");
+
   return input;
 };
 

@@ -18,11 +18,14 @@ export const createTraceWorker = (
   };
   let initialized = false;
   let cursor = "0-0";
+
   const process = async (message: StreamMessage) => {
     const result = await persistTraceMessage(message, store, name);
 
     if (result === "inserted") stats.inserted += 1;
+
     if (result === "duplicate") stats.duplicates += 1;
+
     if (result === "rejected") stats.rejected += 1;
 
     await stream.acknowledge(message.id);
@@ -44,6 +47,7 @@ export const createTraceWorker = (
 
       for (const message of recovered.messages) {
         if (signal?.aborted) return;
+
         await process(message);
       }
 
@@ -51,6 +55,7 @@ export const createTraceWorker = (
 
       for (const message of await stream.read()) {
         if (signal?.aborted) return;
+
         await process(message);
       }
     },

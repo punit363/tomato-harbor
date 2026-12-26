@@ -23,6 +23,7 @@ test("database failure leaves messages unacknowledged and pending recovery persi
     ...f.store,
     persist: async (input: Parameters<typeof f.store.persist>[0]) => {
       if (fail) throw new Error("postgres://private:secret@host");
+
       return f.store.persist(input);
     },
   };
@@ -50,6 +51,7 @@ test("crash after commit before ACK replays idempotently without duplicate recor
     ...f.stream,
     acknowledge: async (id: string) => {
       if (fail) throw new Error("Lost ACK response");
+
       await f.stream.acknowledge(id);
     },
   };

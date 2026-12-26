@@ -3,6 +3,7 @@ import { RedisClient } from "bun";
 export interface TraceRedis {
   send: (command: string, args: string[]) => Promise<unknown>;
 }
+
 export class StreamGroupExists extends Error {}
 
 export const createWorkerRedis = (url: string) => {

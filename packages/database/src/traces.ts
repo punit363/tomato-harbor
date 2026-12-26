@@ -8,12 +8,14 @@ export type TraceRejectionReason =
   | "invalid_json"
   | "invalid_event"
   | "event_id_conflict";
+
 export interface TraceRejectionInput {
   stream: string;
   messageId: string;
   reason: TraceRejectionReason;
   payloadHash: string;
 }
+
 export interface TraceStore {
   persist: (
     event: TraceEvent,

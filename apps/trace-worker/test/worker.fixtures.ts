@@ -12,6 +12,7 @@ export const event = (): TraceEvent => ({
   status: "success",
   httpStatus: 200,
 });
+
 export const message = (
   value: unknown = event(),
   id = "1-0",
@@ -24,9 +25,11 @@ export const fixture = () => {
   const newMessages: StreamMessage[] = [];
   const pending: StreamMessage[] = [];
   const order: string[] = [];
+
   const store: TraceStore = {
     persist: async (value) => {
       order.push("persist");
+
       const raw = JSON.stringify(value);
       const previous = records.get(value.eventId);
 
@@ -40,6 +43,7 @@ export const fixture = () => {
       rejections.push(input);
     },
   };
+
   const stream: TraceStream = {
     initialize: async () => {
       order.push("initialize");

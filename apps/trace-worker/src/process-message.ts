@@ -15,6 +15,7 @@ export const persistTraceMessage = async (
   const payloadHash = createHash("sha256")
     .update(JSON.stringify(message.fields))
     .digest("hex");
+
   const reject = async (reason: TraceRejectionReason) => {
     await store.reject({ stream, messageId: message.id, reason, payloadHash });
 
@@ -22,6 +23,7 @@ export const persistTraceMessage = async (
   };
 
   if (raw === undefined) return reject("invalid_fields");
+
   if (Buffer.byteLength(raw) > 8192) return reject("oversized_payload");
 
   let input: unknown;

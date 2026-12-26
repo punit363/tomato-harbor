@@ -59,7 +59,9 @@ export const traceEventSchema = z.strictObject({
 });
 
 export type TraceEvent = z.infer<typeof traceEventSchema>;
+
 export interface TraceSink {
   emit: (event: TraceEvent) => void;
 }
+
 export const silentTraceSink: TraceSink = { emit: () => undefined };
