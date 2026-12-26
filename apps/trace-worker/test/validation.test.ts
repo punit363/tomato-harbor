@@ -173,3 +173,39 @@ test("PII trace metadata accepts only bounded category counts, status and versio
     assert.doesNotMatch(JSON.stringify(rejected.rejections), /test@example/);
   }
 });
+
+test("topic traces admit only bounded revisions and finite outcomes, never matched phrases", async () => {
+  const input = JSON.parse(message().fields[1]!);
+  const event = {
+    ...input,
+    topicsVersion: "literal-v1",
+    topicsRevision: 2,
+    topicsStatus: "blocked",
+  };
+  const f = fixture();
+
+  await persistTraceMessage(message(event), f.store, "stream");
+
+  assert.deepEqual(JSON.parse(f.records.get(event.eventId)!), event);
+
+  for (const invalid of [
+    { topicsStatus: "private phrase" },
+    { topicsRevision: -1 },
+    { topicsRevision: 1.5 },
+    { topicsRevision: 2147483648 },
+    { topicsVersion: "private phrase" },
+    { matchedPhrase: "private phrase" },
+  ]) {
+    const rejected = fixture();
+
+    await persistTraceMessage(
+      message({ ...event, ...invalid }),
+      rejected.store,
+      "stream",
+    );
+
+    assert.equal(rejected.records.size, 0);
+    assert.equal(rejected.rejections[0]?.reason, "invalid_event");
+    assert.doesNotMatch(JSON.stringify(rejected.rejections), /private phrase/);
+  }
+});

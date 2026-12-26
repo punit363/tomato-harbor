@@ -1,4 +1,8 @@
-import type { BudgetStore, RoutingStore } from "@tomato/database";
+import type {
+  BudgetStore,
+  RoutingStore,
+  TopicPolicyStore,
+} from "@tomato/database";
 import type { PricingCatalog } from "../pricing/pricing-catalog.js";
 import type { ModelLimits } from "../budgets/execution/model-limits.js";
 import { Router } from "express";
@@ -27,6 +31,7 @@ export const createChatRouter = (
     limits?: ModelLimits;
   } = {},
   routing?: RoutingStore,
+  topics?: TopicPolicyStore,
 ) => {
   const router = Router();
 
@@ -39,6 +44,7 @@ export const createChatRouter = (
       circuits,
       budget,
       routing,
+      topics,
     ),
   );
 

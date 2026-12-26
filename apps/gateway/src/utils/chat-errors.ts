@@ -1,3 +1,4 @@
+import { TopicGuardError } from "../guardrails/topics/topic-error.js";
 import { PiiRedactionError } from "../guardrails/pii/pii.types.js";
 import type { ApiErrorResponse } from "@tomato/contracts";
 import { BudgetExecutionError } from "../budgets/execution/budget-execution-error.js";
@@ -10,6 +11,23 @@ export const chatError = (
   body: ApiErrorResponse;
   retryAfter?: string;
 } => {
+  if (error instanceof TopicGuardError) {
+    return {
+      status: error.status,
+      body: {
+        error: {
+          message:
+            error.code === "topic_blocked"
+              ? "Request is blocked by the team's topic policy."
+              : "Topic policy could not evaluate this request.",
+          type: error.status >= 500 ? "server_error" : "invalid_request_error",
+          code: error.code,
+          param: null,
+        },
+      },
+    };
+  }
+
   if (error instanceof PiiRedactionError) {
     return {
       status: error.status,

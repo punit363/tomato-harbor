@@ -1,3 +1,4 @@
+import { emptyTopicStore } from "./topic-policy.fake.js";
 import type {
   ChatCompletion,
   ChatCompletionChunk,
@@ -7,6 +8,7 @@ import type {
   BudgetStore,
   IdentityStore,
   RoutingStore,
+  TopicPolicyStore,
 } from "@tomato/database";
 import type { LLMProvider } from "../src/providers/provider.types.js";
 import { generateKey } from "../src/services/api-keys.service.js";
@@ -100,6 +102,7 @@ export const chatFixture = (
     },
     latencies: async () => [],
   },
+  topics: TopicPolicyStore = emptyTopicStore(),
 ) => {
   const key = generateKey();
   const unused = async (): Promise<never> => {
@@ -139,6 +142,7 @@ export const chatFixture = (
       traces,
       undefined,
       routing,
+      topics,
     ),
   );
 

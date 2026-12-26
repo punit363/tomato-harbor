@@ -461,3 +461,9 @@ Updates are atomic and reject stale revisions with 409. Strategy/revision/decisi
 The live gateway now redacts supported email, phone, Aadhaar-like and PAN-like patterns before routing and provider execution, including Devanagari/mixed digits and supported nested JSON. One sanitized copy feeds retries/fallback. Safe protocol fields remain intact; detected PII in protected fields, schema constraints or signed history fails closed. Traversal is bounded and the input is not mutated.
 
 Terminal traces store version/status/category counts only, never matched values or a restoration map. Apply `0010_pii_trace_metadata` and upgrade strict trace readers/consumers before the producer. No new dependency, service or runtime flag is required. See [formats, request flow, rejection behavior and explicit limitations](docs/pii-redaction.md). This implements the PII portion of guardrails; blocked topics, output-schema repair and semantic caching remain separate.
+
+## Team blocked-topic policies
+
+Administrators can GET/PUT `/api/admin/teams/:teamId/guardrails/topics` to manage bounded literal phrases with optimistic revisions. Live chat reads its authenticated team's policy before PII redaction, routing or budget reservation. Normalized English/Hindi phrase matches return a fixed 403 `topic_blocked` without provider execution; storage failure returns 503 instead of bypassing restrictions. Empty policies allow requests to continue through other controls.
+
+Only policy version/revision/outcome is added to terminal traces. Apply migrations `0011_team_topics` and `0012_topic_invariants`, upgrading strict trace consumers before the new producer. See [API examples, matching scope, failure behavior and rollout](docs/blocked-topics.md). This is literal phrase enforcement with explicit false-positive/evasion limits; output-schema validation and repair remain separate.

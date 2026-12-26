@@ -76,6 +76,11 @@ export const traceEventSchema = z.strictObject({
       "internal_error",
     ])
     .optional(),
+  topicsVersion: z.literal("literal-v1").optional(),
+  topicsRevision: z.number().int().min(0).max(2147483647).optional(),
+  topicsStatus: z
+    .enum(["pending", "allowed", "blocked", "rejected", "unavailable"])
+    .optional(),
   piiStatus: z.enum(["clean", "redacted", "rejected"]).optional(),
   piiVersion: z.literal("patterns-v1").optional(),
   redactions: z
