@@ -5,6 +5,7 @@ import type {
 import type { IdentityStore } from "@tomato/database";
 import type { LLMProvider } from "../src/providers/provider.types.js";
 import { generateKey } from "../src/services/api-keys.service.js";
+import type { RateLimitStore } from "../src/rate-limits/rate-limit.types.js";
 import type { CircuitStore } from "../src/breaker/breaker.types.js";
 import { buildApp } from "../src/app.js";
 import { readConfig } from "../src/config.js";
@@ -69,6 +70,10 @@ export const chatFixture = (
     acquire: async () => ({ epoch: "fixture", probe: "" }),
     settle: async () => undefined,
   },
+  rateLimits: RateLimitStore = {
+    consume: async () => ({ allowed: true, retryAfterMs: 0 }),
+  },
+  rpm: number | null = 60,
 ) => {
   const key = generateKey();
   const unused = async (): Promise<never> => {
@@ -77,7 +82,7 @@ export const chatFixture = (
   const store: IdentityStore = {
     authenticate: async (digest) =>
       digest === key.digest
-        ? { teamId: "team-fixture", keyId: "key-fixture", rpm: 60 }
+        ? { teamId: "team-fixture", keyId: "key-fixture", rpm }
         : undefined,
     createTeam: unused,
     issueKey: unused,
@@ -93,6 +98,7 @@ export const chatFixture = (
       store,
       providers,
       circuits,
+      rateLimits,
     ),
   );
 

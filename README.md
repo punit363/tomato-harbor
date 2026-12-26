@@ -89,7 +89,7 @@ Creation and rotation return `api_key` exactly once. Save it securely. Only its 
 
 Team keys authenticate `GET /v1/auth/me`, returning only teamId, keyId and rpm. Future versioned inference endpoints use the same authentication hook. Each request checks the database, rejecting revoked keys and inactive teams without a credential cache. Admin and inference credentials have separate purposes. Authentication storage failures return 503, and malformed or unknown credentials return 401. Responses are not cacheable, and raw authorization headers are not logged.
 
-Readiness remains 503 while the remaining platform controls and dependency checks are unfinished. RPM is stored but enforcement belongs to the rate-limit milestone. Tests exercise the Express gateway using an injected in-memory identity store; no live gateway-to-database end-to-end test has been run.
+Readiness remains 503 while the remaining platform controls and dependency checks are unfinished. RPM is enforced on authenticated chat requests through the rolling Redis limiter described below. Tests exercise the Express gateway using an injected in-memory identity store; no live gateway-to-database end-to-end test has been run.
 
 ## Gateway
 
@@ -148,7 +148,7 @@ Code follows `app.ts` → `routes/chat.routes.ts` → `controllers/chat.controll
 
 Known configured model IDs select their provider. `auto` and unknown IDs currently choose the first configured provider: OpenAI, then Gemini. This is temporary priority selection, not team-policy routing. Retryable provider failures now use bounded fallback as described below. Neither provider being configured returns 503. `/readyz` intentionally remains 503 until the remaining platform checks are implemented.
 
-The component suite includes official SDK calls to this single HTTP service using fake identity/provider dependencies, incremental streaming, tool metadata, backpressure, disconnect cancellation, and pre/post-output errors. These tests do not call real providers, Redis or PostgreSQL and do not establish live model compatibility. Budgets, RPM enforcement, PII protection, prompt resolution, evaluation team creation, traces and resilience remain later features. Provider discovery and request-local chaos hooks are described below.
+The component suite includes official SDK calls to this single HTTP service using fake identity/provider dependencies, incremental streaming, tool metadata, backpressure, disconnect cancellation, and pre/post-output errors. These tests do not call real providers, Redis or PostgreSQL and do not establish live model compatibility. Budgets, PII protection, prompt resolution, evaluation team creation and traces remain later features; the implemented resilience and RPM controls are described below. Provider discovery and request-local chaos hooks are described below.
 
 ## Provider evaluation hooks
 
@@ -182,7 +182,7 @@ No new dependencies, environment settings, schema or routes. SDK request timeout
 
 ## Shared provider circuit breakers
 
-Bun's built-in RedisClient is the user-approved Redis client. Configure `REDIS_URL` for the running gateway; both redis:// and rediss:// are supported. No node-redis/ioredis runtime package is added. Bun API type definitions are a development dependency. If Redis is missing, unreachable or times out, inference admission fails safely with 503/breaker_unavailable rather than silently disabling shared health. Liveness remains available; full readiness remains unimplemented.
+Bun's built-in RedisClient is the user-approved Redis client. Configure `REDIS_URL` for the running gateway; both redis:// and rediss:// are supported. No node-redis/ioredis runtime package is added. Bun API type definitions are a development dependency. If Redis is missing, unreachable or times out, finite positive-RPM inference admission fails safely with 503/rate_limit_unavailable (unlimited keys still need circuit admission and can receive 503/breaker_unavailable) rather than silently disabling shared health. Liveness remains available; full readiness remains unimplemented.
 
 `src/breaker` separates atomic Lua transitions, Redis storage, client lifecycle, execution bookkeeping and the provider wrapper. Redis keys scope health to provider plus a hash of model ID. State is shared across teams and gateway instances using the same Redis. Redis server time determines cooldown/lease expiry; scripts act atomically on one hash.
 
@@ -214,6 +214,22 @@ Timed waits race against cancellation, so even an uncooperative promise cannot b
 
 Tests use shortened injected wrapper policies, fake providers/stores, an injected SDK fetch and isolated Express HTTP checks. They verify timeout-driven retry/fallback, shared cancellation during backoff, circuit outcomes, streaming idle errors, renewal, consumer pauses, transport abort and bounded cleanup. No live provider or whole-system E2E verification is claimed.
 
+## Per-key rolling RPM limits
+
+`rate-limits/redis-rate-limit.store.ts` enforces each authenticated API key's existing `rpm` setting. Positive integer limits allow that many admissions in the preceding 60 seconds. `null` skips RPM enforcement; `0` disables inference for that key. No database migration, new dependency or new environment variable is required.
+
+Flow: authentication → JSON body parsing → POST chat route → rate-limit middleware → chat validation/chaos → timeout/fallback/circuit/provider. The limiter protects inference only; liveness, identity lookup, admin and provider-discovery endpoints do not spend an inference slot. Well-formed JSON that later fails chat validation consumes a slot, as do downstream provider failures, missing provider configuration and cancellations after admission. Invalid JSON/oversized bodies fail during parsing before admission. Internal retries and fallback use the original admission and consume no additional RPM slots. RPM limits request starts, not concurrent streams, tokens or monetary spend.
+
+`middleware/rate-limit.middleware.ts` reads trusted team/key IDs and RPM from authentication, then asks the store for one admission. `rate-limits/rate-limit-script.ts` uses Redis TIME and one atomic Lua operation to remove entries at or before now minus 60 seconds, count live entries, and add a random UUID member if capacity remains. Key names hash the team/key ID tuple; no raw API key or request content is stored. UUID members avoid collisions for simultaneous requests. Both limiter and circuit state share the existing bounded Bun Redis client, now in `src/redis`.
+
+When full, the script returns the remaining wait for enough entries to expire, including when the configured allowance has decreased. HTTP 429 uses `rate_limit_exceeded`, `rate_limit_error`, no-store and `Retry-After` rounded up to seconds. Even streaming requests receive ordinary JSON before SSE starts. A zero allowance also returns 429, but has no Retry-After because an administrator must change or replace the key. Denials neither insert an entry nor refresh the key's TTL. Each successful admission refreshes a 60-second TTL for automatic cleanup.
+
+Missing, unavailable or malformed Redis admission results fail closed with sanitized 503/rate_limit_unavailable before provider/circuit execution. Unlimited and zero allowances need no rate-limit storage call; unlimited inference still requires Redis circuit admission. Redis connect/command waits retain their 500 ms bound. A timed-out command may already have consumed a slot, so the gateway does not retry admission and may conservatively reject a request. A disconnected client may likewise consume a slot even though generation never starts. Redis state loss/eviction, wall-clock changes and restored snapshots can affect admission history; persistence is not a multi-host availability guarantee. Key rotation creates a fresh per-key window. Exact sliding windows store one member per admission during the minute, so very high configured limits increase memory and pruning work; use realistic operational allowances.
+
+Example: a 10-RPM key admits ten chat requests. Request eleven receives 429 and the time until the oldest applicable admission expires. Another key in the same team has an independent allowance. Retrying repeatedly while blocked never pushes that release time forward. Token/INR budgets, platform-wide protection and the contest evaluation-team endpoint remain separate work.
+
+Verification combines fake-store/provider HTTP tests with isolated real-Redis checks using two clients and unique disposable key IDs. It covers admission contention, team/key isolation, pruning, expiration, Retry-After, denial behavior, null/zero and sanitized failure. No real provider or whole-system E2E calls are made. CI's Redis store step runs both limiter and circuit component checks.
+
 ## Workspace dependencies
 
 The `web` and `docs` apps depend on `@repo/ui`. Both import `Button` from `@repo/ui/button`. Internal dependencies use Bun's `workspace:*` protocol so installation resolves them locally. Package exports expose UI source files, which the Next.js apps compile. The `check-types` command checks these imports and component props in both consumers.
@@ -224,7 +240,7 @@ ESLint uses `typescript-eslint` with the TypeScript 6 compatibility API scoped t
 
 ## Environment
 
-`.env.example` documents planned server-side settings without real credentials. Gateway dev/start commands load the root `.env` when present, with inherited environment variables taking precedence. DATABASE_URL backs authentication; REDIS_URL backs circuit admission; provider key/model pairs enable inference. Local `.env` files, including nested variants, are ignored by Git. The example file is intentionally trackable. Keep provider and administrator keys server-side and never use a `NEXT_PUBLIC_` prefix for secrets.
+`.env.example` documents planned server-side settings without real credentials. Gateway dev/start commands load the root `.env` when present, with inherited environment variables taking precedence. DATABASE_URL backs authentication; REDIS_URL backs RPM and circuit admission; provider key/model pairs enable inference. Local `.env` files, including nested variants, are ignored by Git. The example file is intentionally trackable. Keep provider and administrator keys server-side and never use a `NEXT_PUBLIC_` prefix for secrets.
 
 ---
 

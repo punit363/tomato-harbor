@@ -58,7 +58,7 @@ jobs:
         run: bun run build
       - name: Component tests
         run: bun run test
-      - name: Redis circuit store component checks
+      - name: Redis store component checks
         env:
           REDIS_COMPONENT_TEST_URL: redis://127.0.0.1:6379
         run: bun run --cwd apps/gateway test:redis

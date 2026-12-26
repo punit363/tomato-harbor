@@ -3,8 +3,10 @@ import { createDatabase, createIdentityStore } from "@tomato/database";
 import { buildApp } from "./app.js";
 import { readConfig } from "./config.js";
 
-import { createCircuitRedis } from "./breaker/redis-client.js";
+import { createGatewayRedis } from "./redis/redis-client.js";
 import { createRedisCircuitStore } from "./breaker/redis-circuit.store.js";
+
+import { createRedisRateLimitStore } from "./rate-limits/redis-rate-limit.store.js";
 
 const main = async () => {
   const config = readConfig(process.env);
@@ -17,7 +19,7 @@ const main = async () => {
   );
 
   const redis = config.REDIS_URL
-    ? createCircuitRedis(config.REDIS_URL)
+    ? createGatewayRedis(config.REDIS_URL)
     : undefined;
 
   const app = buildApp(
@@ -25,6 +27,7 @@ const main = async () => {
     database ? createIdentityStore(database.db) : undefined,
     undefined,
     redis ? createRedisCircuitStore(redis) : undefined,
+    redis ? createRedisRateLimitStore(redis) : undefined,
   );
   const server = createServer({ requestTimeout: 30_000 }, app);
   let closing = false;
