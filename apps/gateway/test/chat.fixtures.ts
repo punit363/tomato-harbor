@@ -92,7 +92,11 @@ export const chatFixture = (
   const store: IdentityStore = {
     authenticate: async (digest) =>
       digest === key.digest
-        ? { teamId: "team-fixture", keyId: "key-fixture", rpm }
+        ? {
+            teamId: "2adf1ca1-a123-4234-9123-12abcdef5678",
+            keyId: "3adf1ca1-a123-4234-9123-12abcdef5678",
+            rpm,
+          }
         : undefined,
     createTeam: unused,
     issueKey: unused,

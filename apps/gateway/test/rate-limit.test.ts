@@ -37,8 +37,8 @@ for (const stream of [false, true]) {
         consume: async (actual) => {
           consumed += 1;
           assert.deepEqual(actual, {
-            teamId: "team-fixture",
-            keyId: "key-fixture",
+            teamId: "2adf1ca1-a123-4234-9123-12abcdef5678",
+            keyId: "3adf1ca1-a123-4234-9123-12abcdef5678",
             rpm: 60,
           });
           return { allowed: false, retryAfterMs: 1001 };

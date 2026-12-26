@@ -51,6 +51,24 @@
         "typescript": "7.1.2",
       },
     },
+    "apps/trace-worker": {
+      "name": "@tomato/trace-worker",
+      "version": "0.0.1",
+      "dependencies": {
+        "@tomato/contracts": "workspace:*",
+        "@tomato/database": "workspace:*",
+        "zod": "^4.0.0",
+      },
+      "devDependencies": {
+        "@repo/eslint-config": "workspace:*",
+        "@repo/typescript-config": "workspace:*",
+        "@types/bun": "1.4.3",
+        "@types/node": "26.4.1",
+        "eslint": "10.9.1",
+        "globals": "17.12.0",
+        "typescript": "7.1.2",
+      },
+    },
     "apps/web": {
       "name": "web",
       "version": "0.1.0",
@@ -73,6 +91,9 @@
     "packages/contracts": {
       "name": "@tomato/contracts",
       "version": "0.0.1",
+      "dependencies": {
+        "zod": "^4.0.0",
+      },
       "devDependencies": {
         "@repo/eslint-config": "workspace:*",
         "@repo/typescript-config": "workspace:*",
@@ -88,6 +109,7 @@
       "dependencies": {
         "@prisma/adapter-pg": "^7.0.0",
         "@prisma/client": "^7.0.0",
+        "@tomato/contracts": "workspace:*",
         "pg": "^8.16.0",
       },
       "devDependencies": {
@@ -356,6 +378,8 @@
     "@tomato/database": ["@tomato/database@workspace:packages/database"],
 
     "@tomato/gateway": ["@tomato/gateway@workspace:apps/gateway"],
+
+    "@tomato/trace-worker": ["@tomato/trace-worker@workspace:apps/trace-worker"],
 
     "@turbo/darwin-64": ["@turbo/darwin-64@2.11.17", "", { "os": "darwin", "cpu": "x64" }, "sha512-MpAFeWLH3DSXtT/N47Ix8LceqMuFXiPc9PBkRSu7vcx+0rUcQwzWP0SOfhxeceKxcoyT15H4LTxKb8JCwtrE8Q=="],
 

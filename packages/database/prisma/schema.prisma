@@ -80,3 +80,27 @@ model BudgetSettlement {
   @@id([teamId, reservationId])
   @@map("budget_settlements")
 }
+
+model TraceRecord {
+  eventId String @id @map("event_id") @db.Uuid
+  requestId String @map("request_id") @db.Uuid
+  teamId String? @map("team_id") @db.VarChar(100)
+  kind String @db.VarChar(20)
+  occurredAt DateTime @map("occurred_at") @db.Timestamptz(6)
+  receivedAt DateTime @default(now()) @map("received_at") @db.Timestamptz(6)
+  fingerprint String @db.Char(64)
+  event Json @db.JsonB
+  @@index([requestId, occurredAt])
+  @@index([teamId, occurredAt])
+  @@index([kind, occurredAt])
+  @@map("trace_records")
+}
+model TraceRejection {
+  stream String @db.VarChar(200)
+  messageId String @map("message_id") @db.VarChar(64)
+  reason String @db.VarChar(40)
+  payloadHash String @map("payload_hash") @db.Char(64)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  @@id([stream, messageId])
+  @@map("trace_rejections")
+}

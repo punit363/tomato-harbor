@@ -62,6 +62,10 @@ jobs:
         env:
           REDIS_COMPONENT_TEST_URL: redis://127.0.0.1:6379
         run: bun run --cwd apps/gateway test:redis
+      - name: Trace worker Redis component checks
+        env:
+          REDIS_COMPONENT_TEST_URL: redis://127.0.0.1:6379
+        run: bun run --cwd apps/trace-worker test:redis
       - name: Apply migrations twice
         if: hashFiles('packages/database/package.json') != ''
         run: |
@@ -72,6 +76,10 @@ jobs:
         env:
           BUDGET_COMPONENT_TEST_URL: postgresql://tomato:ci-only-password@localhost:5432/tomato_ci
         run: bun run --cwd packages/database test:budgets
+      - name: PostgreSQL trace persistence checks
+        env:
+          TRACE_COMPONENT_TEST_URL: postgresql://tomato:ci-only-password@localhost:5432/tomato_ci
+        run: bun run --cwd packages/database test:traces
       - name: PostgreSQL constraints
         if: hashFiles('packages/database/verification/schema-constraints.sql') != ''
         env:

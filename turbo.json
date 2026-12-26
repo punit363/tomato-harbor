@@ -52,6 +52,10 @@
     "test:budgets": {
       "cache": false,
       "env": ["BUDGET_COMPONENT_TEST_URL"]
+    },
+    "test:traces": {
+      "cache": false,
+      "env": ["TRACE_COMPONENT_TEST_URL"]
     }
   }
 }

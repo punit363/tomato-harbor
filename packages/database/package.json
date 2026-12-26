@@ -20,12 +20,14 @@
     "db:check": "bun --env-file=../../.env scripts/migrate.ts --check",
     "generate": "bun --bun prisma generate",
     "test": "bun test ./test",
-    "test:budgets": "bun --no-env-file test ./verification/budgets"
+    "test:budgets": "bun --no-env-file test ./verification/budgets",
+    "test:traces": "bun --no-env-file test ./verification/traces"
   },
   "dependencies": {
     "@prisma/client": "^7.0.0",
     "@prisma/adapter-pg": "^7.0.0",
-    "pg": "^8.16.0"
+    "pg": "^8.16.0",
+    "@tomato/contracts": "workspace:*"
   },
   "devDependencies": {
     "@repo/eslint-config": "workspace:*",
