@@ -389,3 +389,11 @@ Learn more about the power of Turborepo:
 - [Filtering](https://turborepo.dev/docs/crafting-your-repository/running-tasks#using-filters)
 - [Configuration Options](https://turborepo.dev/docs/reference/configuration)
 - [CLI Usage](https://turborepo.dev/docs/reference/command-line-reference)
+
+## Versioned pricing foundation
+
+Optional `PRICING_CONFIG_JSON` supplies validated operator-defined provider/model USD-per-million rates, cached-input rates and a USD-to-INR snapshot. Blank leaves pricing unavailable; no prices are assumed. Configuration receives a deterministic content-derived version and an immutable snapshot. Exact BigInt arithmetic produces string-valued INR/nanorupee quotes with one aggregate upward rounding step.
+
+Authenticated administrators can read `GET /api/admin/pricing` and calculate `POST /api/admin/pricing/quote`. Unknown pricing and missing configuration return explicit errors instead of zero; an optional expected version rejects configuration drift. Model matching is exact by provider and ID. No provider request is made, and inference behavior is unchanged. See [pricing configuration, API and arithmetic](docs/pricing.md) for a clearly synthetic example and supported billing boundaries.
+
+This is a prerequisite for reservations/accounting and cheapest routing, not budget enforcement. Pricing loads at startup; operators must verify rates/FX, retain revisions and restart to change the active snapshot. Durable version/usage history, actual-usage mapping, tiered/multimodal fees and token/INR budget enforcement remain unfinished. No dependencies or database migration are added.

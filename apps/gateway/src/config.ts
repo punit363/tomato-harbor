@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { parsePricingConfig } from "./pricing/pricing-catalog.js";
 
 const port = z
   .string()
@@ -45,6 +46,24 @@ const envSchema = z.object({
     .transform((value) => value || undefined)
     .pipe(z.string().min(32).optional())
     .optional(),
+  PRICING_CONFIG_JSON: z
+    .string()
+    .trim()
+    .max(262144)
+    .optional()
+    .transform((value, context) => {
+      if (!value) return undefined;
+
+      try {
+        return parsePricingConfig(value);
+      } catch {
+        context.addIssue({
+          code: "custom",
+          message: "Invalid pricing configuration",
+        });
+        return z.NEVER;
+      }
+    }),
   OPENAI_API_KEY: optionalValue.optional(),
   GEMINI_API_KEY: optionalValue.optional(),
   OPENAI_MODEL: optionalValue.optional(),
