@@ -136,3 +136,26 @@ verify(
     await assert.rejects(store.get(f.team.id));
   },
 );
+
+verify(
+  "Unicode policy phrases remain identical across persistence and repeated validation",
+  async (t) => {
+    const f = await fixture();
+    const store = createTopicPolicyStore(f.database.db);
+    const replica = createTopicPolicyStore(f.replica.db);
+
+    t.after(() => f.cleanup());
+
+    const saved = await store.configure(f.team.id, 0, [
+      { id: "unicode", phrases: ["J\u030c", "\u03aa\u0301"] },
+    ]);
+    const reread = await replica.get(f.team.id);
+    const row = await f.database.db.teamTopicPolicy.findUniqueOrThrow({
+      where: { teamId: f.team.id },
+    });
+
+    assert.deepEqual(saved?.topics[0]?.phrases, ["\u01f0", "\u0390"]);
+    assert.deepEqual(reread, saved);
+    assert.deepEqual(row.config, { schemaVersion: 1, topics: saved?.topics });
+  },
+);

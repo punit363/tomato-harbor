@@ -33,7 +33,7 @@ Both HTTP and database-service boundaries validate the complete policy. Stored p
 
 ## Matching semantics
 
-Configured phrases and inspected text use the same NFKC Unicode normalization, lowercase conversion and collapsed Unicode whitespace. Literal matching uses Unicode-aware boundaries including letters, numbers, combining marks and underscores. For example:
+Configured phrases and inspected text use the same NFKC Unicode normalization, lowercase conversion, a second NFKC pass and collapsed Unicode whitespace. The second normalization recomposes characters introduced by lowercasing, so repeated policy validation and request matching reach the same stable representation. Literal matching uses Unicode-aware boundaries including letters, numbers, combining marks and underscores. For example:
 
 | Configured phrase | Input                                    | Result                 |
 | ----------------- | ---------------------------------------- | ---------------------- |
@@ -95,6 +95,6 @@ Upgrade strict readers/consumers before enabling the new producer, and retain co
 
 ## Verification
 
-Matcher tests cover English/Hindi, fullwidth/case/whitespace normalization, word boundaries, regex metacharacters, JSON escapes and nested data, split parts, schema annotations, protocol exclusions, configuration bounds and scan limits. Isolated HTTP tests use fake policy/provider/budget dependencies for both teams and streaming modes, live policy updates, clearing/stale writes, unavailable/mismatched storage, pre-redaction matching, safe trace outcomes and client cancellation with zero subsequent provider/reservation work.
+Matcher and HTTP regressions cover repeated normalization and original-input matching for Latin/Greek combining sequences. Matcher tests cover English/Hindi, fullwidth/case/whitespace normalization, word boundaries, regex metacharacters, JSON escapes and nested data, split parts, schema annotations, protocol exclusions, configuration bounds and scan limits. Isolated HTTP tests use fake policy/provider/budget dependencies for both teams and streaming modes, live policy updates, clearing/stale writes, unavailable/mismatched storage, pre-redaction matching, safe trace outcomes and client cancellation with zero subsequent provider/reservation work.
 
 Independent PostgreSQL component checks cover normalized durable policy, two-client revision conflicts, inactive/missing teams, corrupt stored configuration and outcome-only trace constraints. Worker tests reject matched phrases and malformed metadata. Existing routing, PII, accounting and SDK checks remain active. No paid provider calls or cross-service end-to-end test is required or claimed.

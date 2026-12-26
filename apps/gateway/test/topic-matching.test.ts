@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { topicPolicySchema } from "@tomato/contracts";
+import { normalizeTopicText, topicPolicySchema } from "@tomato/contracts";
 import { createTopicMatcher } from "../src/guardrails/topics/match-topics.js";
 import { inspectTopicContent } from "../src/guardrails/topics/inspect-content.js";
 import { TopicGuardError } from "../src/guardrails/topics/topic-error.js";
@@ -243,3 +243,18 @@ test("policy validation normalizes phrases, rejects duplicates and bounds config
       false,
     );
 });
+
+for (const original of ["J\u030c", "\u03aa\u0301"]) {
+  test(`normalization stays stable and blocks the original Unicode phrase: ${original}`, () => {
+    const normalized = normalizeTopicText(original);
+    const config = topicPolicySchema.parse({
+      schemaVersion: 1,
+      topics: [{ id: "unicode", phrases: [original] }],
+    });
+    const reread = topicPolicySchema.parse(config);
+
+    assert.equal(normalizeTopicText(normalized), normalized);
+    assert.deepEqual(reread, config);
+    assert.equal(createTopicMatcher(reread.topics)(original), true);
+  });
+}

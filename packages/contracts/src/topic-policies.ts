@@ -1,7 +1,12 @@
 import { z } from "zod";
 
 export const normalizeTopicText = (value: string) =>
-  value.normalize("NFKC").toLowerCase().replace(/\s+/gu, " ").trim();
+  value
+    .normalize("NFKC")
+    .toLowerCase()
+    .normalize("NFKC")
+    .replace(/\s+/gu, " ")
+    .trim();
 
 const phrase = z
   .string()

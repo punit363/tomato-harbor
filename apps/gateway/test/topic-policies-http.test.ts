@@ -301,3 +301,27 @@ test("disconnect during topic policy lookup never proceeds to routing, reservati
   assert.equal(f.calls(), 0);
   assert.equal(f.budget.records.size, 0);
 });
+
+test("original Unicode phrases stay blocked after admin normalization and policy rereads", async (t) => {
+  const f = fixture();
+
+  t.after(() => f.client.close());
+
+  for (const [expectedRevision, original] of [
+    "J\u030c",
+    "\u03aa\u0301",
+  ].entries()) {
+    const configured = await f.adminTopics(f.teamA, "PUT", {
+      expectedRevision,
+      topics: [{ id: "unicode", phrases: [original] }],
+    });
+    const response = await f.sendChat(f.teamA, original);
+
+    assert.equal(configured.statusCode, 200);
+    assert.equal(response.statusCode, 403);
+    assert.equal(response.json().error.code, "topic_blocked");
+  }
+
+  assert.equal(f.calls(), 0);
+  assert.equal(f.budget.records.size, 0);
+});
