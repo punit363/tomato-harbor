@@ -110,6 +110,10 @@ export const createChatCompletion =
         request: input,
         providers,
         route: request.get("x-tomato-route"),
+        evaluationProvider:
+          request.get("x-tomato-eval") === "pinned"
+            ? (request.get("x-tomato-eval-provider") ?? "")
+            : undefined,
         store: routing,
         catalog: budget.catalog,
         limits: budget.limits,

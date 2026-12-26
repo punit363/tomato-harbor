@@ -1,3 +1,5 @@
+import { createEvaluationRunsRouter } from "./routes/evaluation-runs.routes.js";
+import type { EvaluationApiStore } from "@tomato/database";
 import type { PromptTemplateStore } from "@tomato/database";
 import { createPromptTemplateRouter } from "./routes/prompt-templates.routes.js";
 import { promptTemplateController } from "./controllers/prompt-templates.controller.js";
@@ -62,6 +64,7 @@ export const buildApp = (
   cacheSettings?: CacheSettingsStore,
   directory?: DirectoryStore,
   prompts?: PromptTemplateStore,
+  evaluations?: EvaluationApiStore,
 ): Express => {
   const app = express();
 
@@ -112,6 +115,7 @@ export const buildApp = (
     ),
   );
   app.use("/v1", createIdentityRouter());
+  app.use("/v1", createEvaluationRunsRouter(evaluations, providers));
   app.use(
     "/v1",
     createChatRouter(

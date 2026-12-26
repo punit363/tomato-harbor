@@ -101,3 +101,14 @@ export {
   type EvaluationCase,
   type EvaluationPrediction,
 } from "./evaluations/dataset.schemas.js";
+
+export {
+  evaluationTargetSchema,
+  evaluationRunInputSchema,
+  evaluationDefinitionSchema,
+  evaluationResultSchema,
+  type EvaluationRunInput,
+  type EvaluationDefinition,
+  type EvaluationResult,
+  type EvaluationTarget,
+} from "./evaluations/run.schemas.js";

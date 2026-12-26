@@ -13,6 +13,7 @@ import {
   createCacheSettingsStore,
   createDirectoryStore,
   createPromptTemplateStore,
+  createEvaluationStore,
 } from "@tomato/database";
 import { buildApp } from "./app.js";
 import { readConfig } from "./config.js";
@@ -76,6 +77,7 @@ const main = async () => {
     database ? createCacheSettingsStore(database.db) : undefined,
     database ? createDirectoryStore(database.db) : undefined,
     database ? createPromptTemplateStore(database.db) : undefined,
+    database ? createEvaluationStore(database.db) : undefined,
   );
   const server = createServer({ requestTimeout: 30_000 }, app);
   let closing = false;

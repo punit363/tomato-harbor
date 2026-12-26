@@ -29,6 +29,24 @@
         "typescript": "7.1.2",
       },
     },
+    "apps/eval-worker": {
+      "name": "@tomato/eval-worker",
+      "version": "0.0.1",
+      "dependencies": {
+        "@tomato/contracts": "workspace:*",
+        "@tomato/database": "workspace:*",
+        "zod": "^4.0.0",
+      },
+      "devDependencies": {
+        "@repo/eslint-config": "workspace:*",
+        "@repo/typescript-config": "workspace:*",
+        "@types/bun": "1.4.3",
+        "@types/node": "26.4.1",
+        "eslint": "10.9.1",
+        "globals": "17.12.0",
+        "typescript": "7.1.2",
+      },
+    },
     "apps/gateway": {
       "name": "@tomato/gateway",
       "version": "0.0.1",
@@ -377,6 +395,8 @@
     "@tomato/contracts": ["@tomato/contracts@workspace:packages/contracts"],
 
     "@tomato/database": ["@tomato/database@workspace:packages/database"],
+
+    "@tomato/eval-worker": ["@tomato/eval-worker@workspace:apps/eval-worker"],
 
     "@tomato/gateway": ["@tomato/gateway@workspace:apps/gateway"],
 
