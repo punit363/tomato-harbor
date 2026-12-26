@@ -2,7 +2,7 @@
 
 The gateway evaluates each authenticated team's configured literal phrases before PII redaction, routing, budget reservation or provider execution. Checking original text prevents a redaction marker from hiding a configured phrase. Input is inspected in memory and never modified by topic evaluation.
 
-This implements task 3.12. It does not implement semantic intent classification, automatic translations, output moderation, JSON Schema repair or all M5 requirements.
+This implements task 3.12. It does not implement semantic intent classification, automatic translations, output moderation, JSON Schema repair or all M5 requirements. Local [JSON Schema output validation](output-schema-validation.md) is implemented separately.
 
 ## Admin API and revisioned settings
 

@@ -76,6 +76,18 @@ export const traceEventSchema = z.strictObject({
       "internal_error",
     ])
     .optional(),
+  schemaValidatorVersion: z.literal("ajv8-draft7-v1").optional(),
+  schemaValidation: z
+    .enum([
+      "pending",
+      "ready",
+      "valid",
+      "invalid_schema",
+      "invalid_output",
+      "limit",
+      "unavailable",
+    ])
+    .optional(),
   topicsVersion: z.literal("literal-v1").optional(),
   topicsRevision: z.number().int().min(0).max(2147483647).optional(),
   topicsStatus: z

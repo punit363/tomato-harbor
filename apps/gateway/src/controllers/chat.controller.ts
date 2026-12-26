@@ -1,3 +1,9 @@
+import {
+  prepareOutputValidation,
+  schemaFailure,
+  type OutputValidator,
+} from "../guardrails/schema/validate-output.js";
+import { validatedStream } from "../guardrails/schema/validated-stream.js";
 import { enforceTopics } from "../guardrails/topics/enforce-topics.js";
 import { redactForInference } from "../guardrails/pii/apply-pii.js";
 import { watchClientCancellation } from "../utils/client-cancellation.js";
@@ -69,6 +75,7 @@ export const createChatCompletion =
     if (cancellation.signal.aborted) return;
 
     let input: ChatRequest;
+    let outputValidator: OutputValidator | undefined;
 
     try {
       await enforceTopics(
@@ -81,6 +88,10 @@ export const createChatCompletion =
       if (cancellation.signal.aborted || reply.destroyed) return;
 
       input = redactForInference(rawInput);
+      outputValidator = await prepareOutputValidation(
+        input,
+        cancellation.signal,
+      );
     } catch (error) {
       if (cancellation.signal.aborted || reply.destroyed) return;
 
@@ -206,13 +217,21 @@ export const createChatCompletion =
       if (stream) {
         await streamChat(
           reply,
-          timedProvider.stream(chat, cancellation.signal),
+          outputValidator
+            ? validatedStream(
+                timedProvider.stream(chat, cancellation.signal),
+                outputValidator,
+                cancellation.signal,
+              )
+            : timedProvider.stream(chat, cancellation.signal),
           cancellation.signal,
           stream_options?.include_usage === true,
           () => attribution.commit(reply),
         );
       } else {
         const result = await timedProvider.complete(chat, cancellation.signal);
+
+        await outputValidator?.completion(result, cancellation.signal);
 
         if (!cancellation.signal.aborted) {
           attribution.commit(reply);
@@ -221,6 +240,7 @@ export const createChatCompletion =
       }
     } catch (error) {
       reply.locals.traceFailed = true;
+      schemaFailure(error);
 
       if (cancellation.signal.aborted || reply.destroyed) {
         return;
