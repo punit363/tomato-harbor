@@ -1,3 +1,5 @@
+import type { DirectoryStore } from "@tomato/database";
+import { directoryController } from "./controllers/directory.controller.js";
 import type { CacheSettingsStore } from "@tomato/database";
 import type { SemanticCacheDependencies } from "./cache/semantic-cache.types.js";
 import type { ExactCacheStore } from "./cache/exact-cache.types.js";
@@ -55,6 +57,7 @@ export const buildApp = (
   cache?: ExactCacheStore,
   semantic?: SemanticCacheDependencies,
   cacheSettings?: CacheSettingsStore,
+  directory?: DirectoryStore,
 ): Express => {
   const app = express();
 
@@ -78,6 +81,12 @@ export const buildApp = (
     "/api/admin/pricing",
     createPricingRouter(config.PRICING_CONFIG_JSON),
   );
+  app.get("/api/admin/teams", directoryController("teams", directory));
+  app.get(
+    "/api/admin/teams/:teamId/keys",
+    directoryController("keys", directory),
+  );
+
   app.use(
     "/api/admin/teams",
     createTeamsRouter(
