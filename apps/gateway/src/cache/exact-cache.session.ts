@@ -1,4 +1,10 @@
-import { randomUUID } from "node:crypto";
+import { prepareSemanticCache } from "./semantic-cache.session.js";
+import type {
+  SemanticCacheDependencies,
+  SemanticCacheIdentity,
+} from "./semantic-cache.types.js";
+import { publicFaqIntent } from "./public-faq.js";
+import { completionFromCache } from "./cache-response.js";
 import type { Request, Response } from "express";
 import type { ChatCompletion } from "openai/resources/chat/completions";
 import { planBudgetAttempt } from "../budgets/execution/model-limits.js";
@@ -7,25 +13,8 @@ import type { ChatRequest, LLMProvider } from "../providers/provider.types.js";
 import type { createResponseAttribution } from "../routing/response-attribution.js";
 import { traceContext } from "../tracing/trace.context.js";
 import { cacheableText, eligibleExactRequest } from "./cache-eligibility.js";
-import { exactCacheKey } from "./exact-cache-key.js";
-import type { CachedText, ExactCacheStore } from "./exact-cache.types.js";
-
-const completionFromCache = (value: CachedText): ChatCompletion => ({
-  id: `chatcmpl-cache-${randomUUID()}`,
-  object: "chat.completion",
-  created: Math.floor(Date.now() / 1000),
-  model: value.model,
-  choices: [
-    {
-      index: 0,
-      message: { role: "assistant", content: value.content, refusal: null },
-      finish_reason: "stop",
-      logprobs: null,
-    },
-  ],
-  // Counts describe this invocation: no provider tokens were consumed on a hit.
-  usage: { prompt_tokens: 0, completion_tokens: 0, total_tokens: 0 },
-});
+import { cacheFingerprint, exactCacheKey } from "./exact-cache-key.js";
+import type { ExactCacheStore } from "./exact-cache.types.js";
 
 const bounded = async <T>(work: () => Promise<T>): Promise<T | undefined> => {
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -54,6 +43,7 @@ export const prepareExactCache = async (options: {
   attribution: ReturnType<typeof createResponseAttribution>;
   budget: Omit<BudgetExecution, "teamId" | "requestId">;
   store?: ExactCacheStore;
+  semantic?: SemanticCacheDependencies;
   signal: AbortSignal;
 }) => {
   const { http, reply, store, signal } = options;
@@ -68,6 +58,7 @@ export const prepareExactCache = async (options: {
   };
 
   reply.header("x-tomato-cache", "BYPASS");
+  reply.header("x-tomato-semantic-cache", "BYPASS");
 
   if (
     !store ||
@@ -91,6 +82,7 @@ export const prepareExactCache = async (options: {
     return bypass;
 
   let key: string;
+  let semanticIdentity: SemanticCacheIdentity;
 
   try {
     const plan = planBudgetAttempt(
@@ -100,7 +92,7 @@ export const prepareExactCache = async (options: {
       options.budget.limits,
     );
 
-    key = exactCacheKey({
+    const identity = {
       teamId: http.identity!.teamId,
       requestedModel: options.model,
       request: options.input,
@@ -114,7 +106,25 @@ export const prepareExactCache = async (options: {
         limits: options.budget.limits,
         pricingVersion: plan.catalog.version,
       },
-    });
+    };
+    const text = options.input.messages[0]!.content as string;
+
+    key = exactCacheKey(identity);
+    semanticIdentity = {
+      teamId: identity.teamId,
+      text,
+      intent: publicFaqIntent(text)!,
+      contextHash: cacheFingerprint({
+        cacheVersion: "semantic-v1",
+        eligibilityVersion: "public-faq-v1",
+        ...identity,
+        request: { ...identity.request, messages: [] },
+        execution: {
+          ...identity.execution,
+          request: { ...plan.request, messages: [] },
+        },
+      }),
+    };
   } catch {
     // Normal provider admission still reports invalid/unavailable budget configuration.
     return bypass;
@@ -127,13 +137,36 @@ export const prepareExactCache = async (options: {
   const hit = cached ? completionFromCache(cached) : null;
   const validHit = hit && cacheableText(hit) ? hit : null;
 
+  const semantic =
+    !validHit && options.semantic
+      ? await prepareSemanticCache(semanticIdentity, options.semantic, signal)
+      : undefined;
+
+  if (signal.aborted || reply.destroyed) return bypass;
+
+  reply.header(
+    "x-tomato-semantic-cache",
+    semantic
+      ? semantic.hit
+        ? "HIT"
+        : semantic.unavailable
+          ? "UNAVAILABLE"
+          : "MISS"
+      : "BYPASS",
+  );
   reply.header(
     "x-tomato-cache",
-    validHit ? "HIT" : cached === undefined ? "UNAVAILABLE" : "MISS",
+    validHit
+      ? "HIT"
+      : semantic?.hit
+        ? "SEMANTIC_HIT"
+        : cached === undefined
+          ? "UNAVAILABLE"
+          : "MISS",
   );
 
   return {
-    hit: validHit,
+    hit: validHit ?? semantic?.hit ?? null,
     save: async (result: ChatCompletion) => {
       if (signal.aborted || reply.destroyed) return;
 
@@ -149,6 +182,7 @@ export const prepareExactCache = async (options: {
         return;
 
       await bounded(() => store.put(key, value));
+      await semantic?.save(value);
     },
   };
 };

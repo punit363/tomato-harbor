@@ -2,7 +2,7 @@
 
 Task 3.02 adds durable vector candidates to the existing PostgreSQL/pgvector/Prisma setup. It consumes the 768-dimensional hosted Gemini embedding profile from task 3.01. No new workspace, service or dependency is added. There is no public HTTP endpoint or live chat integration in this slice.
 
-The table stores only team/profile/candidate IDs, a vector and creation time. It does not store questions, prompts, responses or arbitrary metadata. Search returns opaque candidate IDs, cosine scores and creation times. Finding a similar candidate does not authorize answer reuse: exact/semantic caching, TTL, prompt/policy context isolation, thresholds and eligibility checks remain following work.
+The table stores only team/profile/candidate IDs, a vector and creation time. It does not store questions, prompts, responses or arbitrary metadata. Search returns opaque candidate IDs, cosine scores and creation times. Finding a similar candidate alone does not authorize answer reuse. The separate [semantic-cache integration](semantic-cache.md) adds answer bindings, context/expiry filters, thresholds and eligibility checks.
 
 ## Internal API and scope
 
@@ -16,7 +16,7 @@ All scope fields are mandatory and validated before database interaction. UUIDs 
 
 The primary key is `(team_id, profile_id, candidate_id)`. The same candidate UUID can exist independently in another team or profile. Every search/delete includes the full applicable scope; ranking/limit apply after team/profile filtering. Missing/inactive teams cannot insert or search. Removal also works for inactive teams to allow maintenance cleanup. Team deletion is restricted until its candidate rows are removed.
 
-This is application-store isolation, not PostgreSQL row-level authorization: the existing trusted database role can run other SQL. The component does not establish caller identity or validate how a vector was originally generated. Candidate IDs refer to future cache records; there is not yet an answer-record foreign key or proof of prompt equivalence.
+This is application-store isolation, not PostgreSQL row-level authorization: the existing trusted database role can run other SQL. The component does not establish caller identity or validate how a vector was originally generated. Candidate IDs can refer to cache records; the related semantic-cache table added in task 3.04 binds candidates to answers, while this general-purpose vector API does not establish prompt equivalence.
 
 ## Vector representation and write semantics
 
@@ -30,7 +30,7 @@ An existing scoped ID is immutable with respect to the canonical stored vector:
 - Same ID and different canonical vector: `vector_candidate_conflict`, existing vector unchanged.
 - Simultaneous identical or conflicting writes follow the same behavior through PostgreSQL's unique-key conflict handling.
 
-Identical-direction retries may differ in magnitude or below stored precision. Idempotency compares stored vector representation, not raw float64 input or original question text. Two different questions that happen to yield the same vector are not distinguished here. The future cache metadata layer must bind candidate identity to the appropriate request/context.
+Identical-direction retries may differ in magnitude or below stored precision. Idempotency compares stored vector representation, not raw float64 input or original question text. Two different questions that happen to yield the same vector are not distinguished here. The semantic-cache metadata layer binds candidate identity to the appropriate request context and finite FAQ intent.
 
 Writes lock the active team row with `FOR SHARE` before insertion. A concurrent team deactivation/update must serialize with that admission; a waiting writer cannot admit against an already committed inactive team. The vector-row upsert performs a conditional no-op update for identical retries, which creates normal PostgreSQL write/MVCC activity but does not replace the vector or creation time. It is not a zero-write deduplication claim.
 
@@ -62,4 +62,6 @@ Unit tests cover canonicalization, numeric extremes, invalid dimensions/values, 
 
 The new `test:vectors` script and CI step use `VECTOR_COMPONENT_TEST_URL`. Normal unit tests need no database; the explicit component suite uses a separately provided PostgreSQL test database with migrations applied. Fixtures delete only their own team records. Fresh migrations are applied twice and checked for schema drift; a pre-vector database with legacy data is upgraded separately to verify preservation.
 
-These tests use deterministic synthetic vectors, not Gemini calls. No provider credits, full-system end-to-end tests or load/recall benchmark is required or claimed. Cardinality caps, expiry/garbage collection, cache context/prompt bindings, answer persistence and actual gateway cache integration are still pending.
+These tests use deterministic synthetic vectors, not Gemini calls. No provider credits, full-system end-to-end tests or load/recall benchmark is required or claimed. General-purpose vector cardinality/retention remains caller-owned. Semantic answer persistence, context filtering, gateway integration and expired-binding cleanup are described in the separate semantic-cache guide; prompt-registry bindings and broader controls remain pending.
+
+Task 3.04 adds [atomic semantic answer bindings and scoped answer search](semantic-cache.md), including expiry cleanup restricted to those bindings. The general-purpose vector API remains vector-only.

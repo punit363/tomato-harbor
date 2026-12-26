@@ -1,3 +1,4 @@
+import type { SemanticCacheDependencies } from "../cache/semantic-cache.types.js";
 import type { ExactCacheStore } from "../cache/exact-cache.types.js";
 import type {
   BudgetStore,
@@ -34,6 +35,7 @@ export const createChatRouter = (
   routing?: RoutingStore,
   topics?: TopicPolicyStore,
   cache?: ExactCacheStore,
+  semantic?: SemanticCacheDependencies,
 ) => {
   const router = Router();
 
@@ -48,6 +50,7 @@ export const createChatRouter = (
       routing,
       topics,
       cache,
+      semantic,
     ),
   );
 

@@ -130,9 +130,27 @@ model EmbeddingCandidate {
   teamId String @map("team_id") @db.Uuid
   profileId String @map("profile_id") @db.VarChar(100)
   candidateId String @map("candidate_id") @db.Uuid
+  cacheEntry SemanticCacheEntry?
   embedding Unsupported("vector(768)")
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   team Team @relation(fields: [teamId], references: [id], onDelete: Restrict, onUpdate: NoAction)
   @@id([teamId, profileId, candidateId])
   @@map("embedding_candidates")
+}
+
+model SemanticCacheEntry {
+  teamId String @map("team_id") @db.Uuid
+  profileId String @map("profile_id") @db.VarChar(100)
+  candidateId String @map("candidate_id") @db.Uuid
+  contextHash String @map("context_hash") @db.Char(64)
+  intent String @db.VarChar(32)
+  model String @db.VarChar(256)
+  content String @db.Text
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  expiresAt DateTime @map("expires_at") @db.Timestamptz(6)
+  candidate EmbeddingCandidate @relation(fields: [teamId, profileId, candidateId], references: [teamId, profileId, candidateId], onDelete: Cascade, onUpdate: NoAction)
+  @@id([teamId, profileId, candidateId])
+  @@index([teamId, profileId, contextHash, intent, expiresAt], map: "semantic_cache_scope_expiry_idx")
+  @@index([expiresAt])
+  @@map("semantic_cache_entries")
 }
