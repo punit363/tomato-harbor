@@ -70,3 +70,12 @@ export {
   type CacheSettings,
   type CacheSettingsView,
 } from "./cache-settings.js";
+
+export {
+  promptNameSchema,
+  promptTemplateInputSchema,
+  promptVariablesSchema,
+  compilePrompt,
+  renderPrompt,
+  PromptTemplateError,
+} from "./prompt-templates.js";

@@ -101,3 +101,9 @@ export {
 } from "./cache-settings/cache-settings.types.js";
 
 export { createDirectoryStore, type DirectoryStore } from "./directory.js";
+
+export {
+  createPromptTemplateStore,
+  type PromptTemplateStore,
+  type StoredPrompt,
+} from "./prompts/prompt-template.store.js";
