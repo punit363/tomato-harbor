@@ -242,3 +242,41 @@ test("schema validation observations admit only finite outcomes and validator ve
     assert.doesNotMatch(JSON.stringify(rejected.rejections), /private-output/);
   }
 });
+
+test("repair observations admit finite purpose/outcome values without validation diagnostics", async () => {
+  const input = JSON.parse(message().fields[1]!);
+  const event = {
+    ...input,
+    attemptPurpose: "schema_repair",
+    schemaRepairVersion: "single-v1",
+    schemaRepairStatus: "succeeded",
+    schemaRepairDurationMs: 42.5,
+  };
+  const f = fixture();
+
+  await persistTraceMessage(message(event), f.store, "stream");
+
+  assert.deepEqual(JSON.parse(f.records.get(event.eventId)!), event);
+
+  for (const invalid of [
+    { attemptPurpose: "private-answer" },
+    { schemaRepairVersion: "private-answer" },
+    { schemaRepairStatus: "private-answer" },
+    { schemaRepairDurationMs: -1 },
+    { schemaRepairDurationMs: 300001 },
+    { invalidAnswer: "private-answer" },
+    { validationErrors: ["private-answer"] },
+  ]) {
+    const rejected = fixture();
+
+    await persistTraceMessage(
+      message({ ...event, ...invalid }),
+      rejected.store,
+      "stream",
+    );
+
+    assert.equal(rejected.records.size, 0);
+    assert.equal(rejected.rejections[0]?.reason, "invalid_event");
+    assert.doesNotMatch(JSON.stringify(rejected.rejections), /private-answer/);
+  }
+});

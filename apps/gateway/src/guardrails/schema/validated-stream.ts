@@ -7,6 +7,10 @@ export const validatedStream = async function* (
   source: AsyncIterable<ChatCompletionChunk>,
   validator: OutputValidator,
   signal: AbortSignal,
+  repair?: (
+    content: string,
+    error: unknown,
+  ) => AsyncIterable<ChatCompletionChunk>,
 ): AsyncIterable<ChatCompletionChunk> {
   const chunks: ChatCompletionChunk[] = [];
   const text: string[] = [];
@@ -59,7 +63,17 @@ export const validatedStream = async function* (
   if (!finished || invalid)
     throw new SchemaValidationError("schema_output_invalid", 502);
 
-  await validator.content(text.join(""), signal);
+  const content = text.join("");
+
+  try {
+    await validator.content(content, signal);
+  } catch (error) {
+    if (!repair) throw error;
+
+    yield* repair(content, error);
+
+    return;
+  }
 
   for (const chunk of chunks) {
     signal.throwIfAborted();

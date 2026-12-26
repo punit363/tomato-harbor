@@ -11,6 +11,11 @@ export interface TraceContext {
   identity: () => { teamId: string; keyId: string } | null;
   sequence: { value: number };
   attemptId?: string;
+  attemptPurpose?: "schema_repair";
+  repair?: Pick<
+    TraceEvent,
+    "schemaRepairVersion" | "schemaRepairStatus" | "schemaRepairDurationMs"
+  >;
   routing?: () => RoutingTraceFields;
   schema?: Pick<TraceEvent, "schemaValidatorVersion" | "schemaValidation">;
   topics?: Pick<
@@ -54,9 +59,18 @@ export const emitTrace = (
       occurredAt: new Date().toISOString(),
       ...(identity ? { teamId: identity.teamId, keyId: identity.keyId } : {}),
       ...(context.attemptId ? { attemptId: context.attemptId } : {}),
+      ...(context.attemptPurpose
+        ? { attemptPurpose: context.attemptPurpose }
+        : {}),
       ...intent,
       ...(fields.kind === "request"
-        ? { ...routing, ...context.pii, ...context.topics, ...context.schema }
+        ? {
+            ...routing,
+            ...context.pii,
+            ...context.topics,
+            ...context.schema,
+            ...context.repair,
+          }
         : {}),
       ...fields,
     });

@@ -1,9 +1,10 @@
+import { createOutputRepair } from "../guardrails/schema/repair-output.js";
+import { createChatExecution } from "../services/chat-execution.js";
 import {
   prepareOutputValidation,
   schemaFailure,
   type OutputValidator,
 } from "../guardrails/schema/validate-output.js";
-import { validatedStream } from "../guardrails/schema/validated-stream.js";
 import { enforceTopics } from "../guardrails/topics/enforce-topics.js";
 import { redactForInference } from "../guardrails/pii/apply-pii.js";
 import { watchClientCancellation } from "../utils/client-cancellation.js";
@@ -11,7 +12,6 @@ import { createResponseAttribution } from "../routing/response-attribution.js";
 import { resolveRouting } from "../routing/resolve-routing.js";
 import { RoutingError } from "../routing/routing-error.js";
 import { traceContext } from "../tracing/trace.context.js";
-import { providerWithTrace } from "../tracing/trace.provider.js";
 import type {
   BudgetStore,
   RoutingStore,
@@ -19,7 +19,6 @@ import type {
 } from "@tomato/database";
 import type { PricingCatalog } from "../pricing/pricing-catalog.js";
 import type { ModelLimits } from "../budgets/execution/model-limits.js";
-import { providerWithBudget } from "../budgets/execution/budget.provider.js";
 import type { RequestHandler } from "express";
 import type { ChatRequest, LLMProvider } from "../providers/provider.types.js";
 import { chatCompletionSchema } from "../validation/chat.schemas.js";
@@ -27,17 +26,10 @@ import {
   availableForRequest,
   readChaosProvider,
 } from "../services/chaos.service.js";
-import { providerWithCircuit } from "../breaker/circuit.provider.js";
 import {
   unavailableCircuitStore,
   type CircuitStore,
 } from "../breaker/breaker.types.js";
-import {
-  attemptTimeouts,
-  establishmentTimeouts,
-  providerWithTimeouts,
-} from "../timeouts/timeout.provider.js";
-import { providerWithFallback } from "../services/fallback.service.js";
 import { chatError } from "../utils/chat-errors.js";
 import { streamChat, writeSSE } from "../streaming/chat-stream.js";
 
@@ -173,26 +165,28 @@ export const createChatCompletion =
       return;
     }
 
-    const provider = providerWithFallback(
-      availableForRequest(selection.providers, failedProvider).map(
-        (candidate) =>
-          providerWithCircuit(
-            providerWithTrace(
-              providerWithBudget(
-                providerWithTimeouts(candidate, attemptTimeouts),
-                {
-                  ...budget,
-                  teamId: request.identity!.teamId,
-                  requestId: request.requestId,
-                },
-              ),
-            ),
-            circuits,
-          ),
-      ),
+    const execution = createChatExecution(
+      availableForRequest(selection.providers, failedProvider),
       model,
       attribution.observer,
+      circuits,
+      {
+        ...budget,
+        teamId: request.identity!.teamId,
+        requestId: request.requestId,
+      },
     );
+    const provider = execution.provider;
+    const output = outputValidator
+      ? createOutputRepair({
+          request: input,
+          validator: outputValidator,
+          provider: execution.repair,
+          teamId: request.identity!.teamId,
+          topics,
+          signal: cancellation.signal,
+        })
+      : undefined;
 
     if (!provider) {
       reply.status(503).json({
@@ -210,28 +204,22 @@ export const createChatCompletion =
       return;
     }
 
-    const timedProvider = providerWithTimeouts(provider, establishmentTimeouts);
     const chat: ChatRequest = input;
 
     try {
       if (stream) {
         await streamChat(
           reply,
-          outputValidator
-            ? validatedStream(
-                timedProvider.stream(chat, cancellation.signal),
-                outputValidator,
-                cancellation.signal,
-              )
-            : timedProvider.stream(chat, cancellation.signal),
+          output
+            ? output.stream(provider.stream(chat, cancellation.signal))
+            : provider.stream(chat, cancellation.signal),
           cancellation.signal,
           stream_options?.include_usage === true,
           () => attribution.commit(reply),
         );
       } else {
-        const result = await timedProvider.complete(chat, cancellation.signal);
-
-        await outputValidator?.completion(result, cancellation.signal);
+        const initial = await provider.complete(chat, cancellation.signal);
+        const result = output ? await output.complete(initial) : initial;
 
         if (!cancellation.signal.aborted) {
           attribution.commit(reply);

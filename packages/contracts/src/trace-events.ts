@@ -76,6 +76,24 @@ export const traceEventSchema = z.strictObject({
       "internal_error",
     ])
     .optional(),
+  attemptPurpose: z.literal("schema_repair").optional(),
+  schemaRepairVersion: z.literal("single-v1").optional(),
+  schemaRepairStatus: z
+    .enum([
+      "admission",
+      "attempting",
+      "succeeded",
+      "failed",
+      "blocked",
+      "cancelled",
+    ])
+    .optional(),
+  schemaRepairDurationMs: z
+    .number()
+    .finite()
+    .nonnegative()
+    .max(300000)
+    .optional(),
   schemaValidatorVersion: z.literal("ajv8-draft7-v1").optional(),
   schemaValidation: z
     .enum([

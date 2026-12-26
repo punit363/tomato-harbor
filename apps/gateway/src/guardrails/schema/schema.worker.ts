@@ -1,3 +1,4 @@
+import { safeSchemaFeedback } from "./repair-feedback.js";
 import { parentPort, workerData } from "node:worker_threads";
 import { Ajv } from "ajv";
 import { inspectJsonSource } from "../pii/inspect-json-source.js";
@@ -22,7 +23,7 @@ const bounded = (value: unknown) => {
   }
 };
 
-const run = (): string => {
+const run = (): unknown => {
   let validate;
 
   try {
@@ -58,8 +59,15 @@ const run = (): string => {
 
   if (job.content === undefined) return "ok";
 
+  let data: unknown;
+
   try {
-    const data: unknown = JSON.parse(job.content);
+    data = JSON.parse(job.content);
+  } catch {
+    return "invalid_json";
+  }
+
+  try {
     let nodes = 0;
 
     inspectJsonSource(job.content, (depth) => {
@@ -68,7 +76,12 @@ const run = (): string => {
       if (depth > 32 || nodes > 10000) throw new Error("Limit");
     });
 
-    return validate(data) ? "ok" : "invalid_output";
+    return validate(data)
+      ? "ok"
+      : {
+          outcome: "schema_mismatch",
+          keyword: safeSchemaFeedback(validate.errors?.[0]?.keyword),
+        };
   } catch {
     return "invalid_output";
   }

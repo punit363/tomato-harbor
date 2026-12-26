@@ -7,7 +7,10 @@ const reportedModelHash = (model: unknown) =>
     ? createHash("sha256").update(model).digest("hex")
     : undefined;
 
-export const providerWithTrace = (provider: LLMProvider): LLMProvider => {
+export const providerWithTrace = (
+  provider: LLMProvider,
+  attemptPurpose?: "schema_repair",
+): LLMProvider => {
   const modelHash = createHash("sha256").update(provider.model).digest("hex");
   const begin = () => {
     const parent = traceContext.getStore();
@@ -19,7 +22,11 @@ export const providerWithTrace = (provider: LLMProvider): LLMProvider => {
     const preferred = parent.routing?.().preferredProvider;
 
     return {
-      context: { ...parent, attemptId: randomUUID() },
+      context: {
+        ...parent,
+        attemptId: randomUUID(),
+        ...(attemptPurpose ? { attemptPurpose } : {}),
+      },
       ordinal: parent.sequence.value,
       fallback: preferred ? provider.name !== preferred : undefined,
       start: performance.now(),
