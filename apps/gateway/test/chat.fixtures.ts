@@ -2,6 +2,7 @@ import type {
   ChatCompletion,
   ChatCompletionChunk,
 } from "openai/resources/chat/completions";
+import type { TraceSink } from "../src/tracing/trace.events.js";
 import type { BudgetStore, IdentityStore } from "@tomato/database";
 import type { LLMProvider } from "../src/providers/provider.types.js";
 import { generateKey } from "../src/services/api-keys.service.js";
@@ -82,6 +83,7 @@ export const chatFixture = (
   budgetConfig: ReturnType<
     typeof syntheticBudgetConfig
   > | null = syntheticBudgetConfig(providers),
+  traces?: TraceSink,
 ) => {
   const key = generateKey();
   const unused = async (): Promise<never> => {
@@ -114,6 +116,7 @@ export const chatFixture = (
       circuits,
       rateLimits,
       budgets ?? undefined,
+      traces,
     ),
   );
 

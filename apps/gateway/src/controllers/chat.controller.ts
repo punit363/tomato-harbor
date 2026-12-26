@@ -1,3 +1,4 @@
+import { providerWithTrace } from "../tracing/trace.provider.js";
 import type { BudgetStore } from "@tomato/database";
 import type { PricingCatalog } from "../pricing/pricing-catalog.js";
 import type { ModelLimits } from "../budgets/execution/model-limits.js";
@@ -70,11 +71,16 @@ export const createChatCompletion =
     const provider = providerWithFallback(
       availableForRequest(providers, failedProvider).map((candidate) =>
         providerWithCircuit(
-          providerWithBudget(providerWithTimeouts(candidate, attemptTimeouts), {
-            ...budget,
-            teamId: request.identity!.teamId,
-            requestId: request.requestId,
-          }),
+          providerWithTrace(
+            providerWithBudget(
+              providerWithTimeouts(candidate, attemptTimeouts),
+              {
+                ...budget,
+                teamId: request.identity!.teamId,
+                requestId: request.requestId,
+              },
+            ),
+          ),
           circuits,
         ),
       ),
@@ -122,6 +128,8 @@ export const createChatCompletion =
         }
       }
     } catch (error) {
+      reply.locals.traceFailed = true;
+
       if (controller.signal.aborted || reply.destroyed) {
         return;
       }

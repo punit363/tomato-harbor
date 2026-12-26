@@ -1,0 +1,65 @@
+import { z } from "zod";
+
+export const traceEventSchema = z.strictObject({
+  schemaVersion: z.literal(1),
+  eventId: z.uuid(),
+  requestId: z.uuid(),
+  occurredAt: z.iso.datetime(),
+  kind: z.enum(["request", "attempt", "budget"]),
+  teamId: z.string().max(100).optional(),
+  keyId: z.string().max(100).optional(),
+  attemptId: z.uuid().optional(),
+  reservationId: z.uuid().optional(),
+  provider: z.enum(["openai", "gemini"]).optional(),
+  modelHash: z
+    .string()
+    .regex(/^[a-f0-9]{64}$/)
+    .optional(),
+  ordinal: z.number().int().positive().optional(),
+  status: z
+    .enum([
+      "success",
+      "error",
+      "cancelled",
+      "settled",
+      "uncertain",
+      "released",
+      "release_failed",
+    ])
+    .optional(),
+  errorCode: z
+    .enum([
+      "provider_timeout",
+      "provider_rate_limited",
+      "provider_unavailable",
+      "provider_rejected_request",
+      "provider_cancelled",
+      "provider_error",
+      "budget_exhausted",
+      "budget_unavailable",
+      "budget_model_not_configured",
+      "budget_request_unsupported",
+      "internal_error",
+    ])
+    .optional(),
+  httpStatus: z.number().int().min(100).max(599).optional(),
+  durationMs: z.number().finite().nonnegative().optional(),
+  firstChunkMs: z.number().finite().nonnegative().optional(),
+  inputTokens: z.number().int().nonnegative().safe().optional(),
+  cachedInputTokens: z.number().int().nonnegative().safe().optional(),
+  outputTokens: z.number().int().nonnegative().safe().optional(),
+  totalNanorupees: z
+    .string()
+    .regex(/^\d{1,30}$/)
+    .optional(),
+  pricingVersion: z
+    .string()
+    .regex(/^pricing-v1-[a-f0-9]{64}$/)
+    .optional(),
+});
+
+export type TraceEvent = z.infer<typeof traceEventSchema>;
+export interface TraceSink {
+  emit: (event: TraceEvent) => void;
+}
+export const silentTraceSink: TraceSink = { emit: () => undefined };
