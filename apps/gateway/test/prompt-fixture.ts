@@ -90,6 +90,7 @@ export const promptFixture = () => {
       const current = production.get(id);
 
       if (!current) return undefined;
+
       if (current.revision !== input.expectedRevision) return "conflict";
 
       const target = versions
@@ -97,6 +98,7 @@ export const promptFixture = () => {
         ?.find((row) => row.version === input.version);
 
       if (!target) return undefined;
+
       if (target.version === current.version) return current;
 
       const changed = {
