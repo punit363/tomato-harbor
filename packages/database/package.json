@@ -22,7 +22,8 @@
     "test": "bun test ./test",
     "test:budgets": "bun --no-env-file test ./verification/budgets",
     "test:traces": "bun --no-env-file test ./verification/traces",
-    "test:routing": "bun --no-env-file test ./verification/routing"
+    "test:routing": "bun --no-env-file test ./verification/routing",
+    "test:vectors": "bun --no-env-file test ./verification/vectors"
   },
   "dependencies": {
     "@prisma/client": "^7.0.0",

@@ -39,3 +39,13 @@ export {
   type BlockedTopic,
   type TopicPolicy,
 } from "./topic-policies.js";
+
+export {
+  EMBEDDING_DIMENSIONS,
+  embeddingProfileIdSchema,
+  embeddingVectorSchema,
+  vectorScopeSchema,
+  vectorKeySchema,
+  vectorPutSchema,
+  vectorSearchSchema,
+} from "./embeddings.js";

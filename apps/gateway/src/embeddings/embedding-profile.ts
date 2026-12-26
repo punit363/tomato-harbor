@@ -1,3 +1,4 @@
+import { EMBEDDING_DIMENSIONS } from "@tomato/contracts";
 import { createHash } from "node:crypto";
 import { PII_VERSION } from "../guardrails/pii/redact-request.js";
 
@@ -5,7 +6,7 @@ const configuration = {
   provider: "gemini",
   model: "gemini-embedding-001",
   taskType: "SEMANTIC_SIMILARITY",
-  dimensions: 768,
+  dimensions: EMBEDDING_DIMENSIONS,
   normalization: "l2",
   inputPolicy: `reject-pii-${PII_VERSION}-preserve-text-v1`,
   maxInputTokens: 2048,

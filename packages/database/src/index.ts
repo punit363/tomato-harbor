@@ -78,3 +78,15 @@ export {
   type TopicPolicyStore,
   type TopicPolicyView,
 } from "./topics/topic-policy.types.js";
+
+export { createVectorStore } from "./vectors/vector.store.js";
+export {
+  VectorStoreError,
+  type VectorStore,
+  type VectorScope,
+  type VectorKey,
+  type VectorInput,
+  type VectorSearch,
+  type VectorCandidate,
+  type VectorMatch,
+} from "./vectors/vector.types.js";

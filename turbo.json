@@ -61,6 +61,10 @@
     "test:routing": {
       "cache": false,
       "env": ["ROUTING_COMPONENT_TEST_URL"]
+    },
+    "test:vectors": {
+      "cache": false,
+      "env": ["VECTOR_COMPONENT_TEST_URL"]
     }
   }
 }
