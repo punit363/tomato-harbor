@@ -119,7 +119,7 @@ export const SettingsPanel = ({
                 type="number"
                 min={0.8}
                 max={1}
-                step="0.01"
+                step="any"
                 value={Number(saved!.minSimilarity)}
               />
               <p>
