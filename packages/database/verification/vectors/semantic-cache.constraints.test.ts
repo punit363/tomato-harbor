@@ -42,7 +42,7 @@ verify(
     );
     await assert.rejects(
       f.database.db
-        .$executeRaw`UPDATE semantic_cache_entries SET expires_at = created_at + INTERVAL '2 hours' WHERE candidate_id = ${value.candidateId}::uuid`,
+        .$executeRaw`UPDATE semantic_cache_entries SET expires_at = created_at + INTERVAL '25 hours' WHERE candidate_id = ${value.candidateId}::uuid`,
     );
     await assert.rejects(
       f.database.db

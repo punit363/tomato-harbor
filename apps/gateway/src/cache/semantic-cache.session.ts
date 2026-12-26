@@ -20,6 +20,8 @@ export const prepareSemanticCache = async (
   dependencies: SemanticCacheDependencies,
   signal: AbortSignal,
 ) => {
+  const ttlSeconds = identity.ttlSeconds ?? 3600;
+  const minSimilarity = identity.minSimilarity ?? SEMANTIC_MIN_SIMILARITY;
   const deadline = createDeadline(signal);
   const empty: {
     hit: ChatCompletion | null;
@@ -56,7 +58,7 @@ export const prepareSemanticCache = async (
         contextHash: identity.contextHash,
         intent: identity.intent,
         vector: parsed.data,
-        minSimilarity: SEMANTIC_MIN_SIMILARITY,
+        minSimilarity,
       };
       const candidates = await dependencies.store.search(query);
 
@@ -71,10 +73,10 @@ export const prepareSemanticCache = async (
         row.profileId === query.profileId &&
         row.contextHash === query.contextHash &&
         row.intent === query.intent &&
-        row.similarity >= SEMANTIC_MIN_SIMILARITY &&
+        row.similarity >= minSimilarity &&
         row.expiresAt.getTime() > now &&
         row.createdAt.getTime() <= now &&
-        row.expiresAt.getTime() - row.createdAt.getTime() <= 3600000;
+        row.expiresAt.getTime() - row.createdAt.getTime() <= ttlSeconds * 1000;
       const response = compatible ? completionFromCache(row) : null;
       const hit = response && cacheableText(response) ? response : null;
 
@@ -98,6 +100,7 @@ export const prepareSemanticCache = async (
                 intent: query.intent,
                 vector: query.vector,
                 ...value,
+                ttlSeconds,
               }),
             );
           } catch {

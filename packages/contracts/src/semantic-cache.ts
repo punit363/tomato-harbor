@@ -1,3 +1,4 @@
+import { cacheTtlSchema } from "./cache-settings.js";
 import { z } from "zod";
 import {
   vectorKeySchema,
@@ -26,6 +27,7 @@ const answer = {
 };
 
 export const semanticCachePutSchema = vectorPutSchema.extend({
+  ttlSeconds: cacheTtlSchema.default(3600),
   ...binding,
   ...answer,
 });

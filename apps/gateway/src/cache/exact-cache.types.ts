@@ -4,8 +4,8 @@ export interface CachedText {
 }
 
 export interface ExactCacheStore {
-  get: (key: string) => Promise<CachedText | null>;
-  put: (key: string, value: CachedText) => Promise<void>;
+  get: (key: string, ttlSeconds?: number) => Promise<CachedText | null>;
+  put: (key: string, value: CachedText, ttlSeconds?: number) => Promise<void>;
 }
 
 export const EXACT_CACHE_TTL_SECONDS = 3600;

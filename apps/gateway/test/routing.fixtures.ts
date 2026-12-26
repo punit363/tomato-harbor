@@ -1,3 +1,4 @@
+import type { CacheSettingsStore } from "@tomato/database";
 import { emptyTopicStore } from "./topic-policy.fake.js";
 import { randomUUID } from "node:crypto";
 import type {
@@ -74,6 +75,7 @@ export const routingFixture = (
   ],
   provided?: RoutingStore,
   topicPolicies: TopicPolicyStore = emptyTopicStore(),
+  cacheSettings?: CacheSettingsStore,
 ) => {
   const fake = fakeRoutingStore();
   const teamA = randomUUID();
@@ -141,6 +143,9 @@ export const routingFixture = (
       undefined,
       provided ?? fake.store,
       topicPolicies,
+      undefined,
+      undefined,
+      cacheSettings,
     ),
   );
   const admin = (team: string, method = "GET", payload?: unknown) =>

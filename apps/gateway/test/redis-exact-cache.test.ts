@@ -86,3 +86,16 @@ test("corrupt, expired, wrong-key and oversized Redis values become misses", asy
     assert.equal(await f.store.get(key), null);
   }
 });
+
+test("Redis expiry follows validated per-team TTL rather than a fixed hour", async () => {
+  const f = fixture();
+
+  await f.store.put(key, value, 30);
+
+  assert.deepEqual(f.calls[0]!.args.slice(2), ["EX", "30"]);
+  assert.deepEqual(await f.store.get(key, 30), value);
+
+  await f.store.put(key, value, 86401);
+
+  assert.equal(f.calls.filter((x) => x.command === "SET").length, 1);
+});

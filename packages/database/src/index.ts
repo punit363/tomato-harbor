@@ -93,3 +93,9 @@ export {
 
 export { createSemanticCacheStore } from "./semantic-cache/semantic-cache.store.js";
 export type { SemanticCacheStore } from "./semantic-cache/semantic-cache.types.js";
+
+export { createCacheSettingsStore } from "./cache-settings/cache-settings.store.js";
+export {
+  CacheSettingsError,
+  type CacheSettingsStore,
+} from "./cache-settings/cache-settings.types.js";

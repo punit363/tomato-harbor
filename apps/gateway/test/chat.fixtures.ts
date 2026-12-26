@@ -1,3 +1,5 @@
+import { defaultCacheSettings } from "@tomato/contracts";
+import type { CacheSettingsStore } from "@tomato/database";
 import type { SemanticCacheDependencies } from "../src/cache/semantic-cache.types.js";
 import type { ExactCacheStore } from "../src/cache/exact-cache.types.js";
 import { emptyTopicStore } from "./topic-policy.fake.js";
@@ -108,6 +110,17 @@ export const chatFixture = (
   cache?: ExactCacheStore,
   teamId = "2adf1ca1-a123-4234-9123-12abcdef5678",
   semantic?: SemanticCacheDependencies,
+  cacheSettings: CacheSettingsStore = {
+    get: async (teamId) => ({
+      teamId,
+      revision: 0,
+      updatedAt: null,
+      ...defaultCacheSettings,
+    }),
+    configure: async () => {
+      throw new Error("Unused");
+    },
+  },
 ) => {
   const key = generateKey();
   const unused = async (): Promise<never> => {
@@ -150,6 +163,7 @@ export const chatFixture = (
       topics,
       cache,
       semantic,
+      cacheSettings,
     ),
   );
 

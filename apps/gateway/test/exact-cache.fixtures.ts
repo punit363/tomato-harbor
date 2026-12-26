@@ -1,3 +1,4 @@
+import type { CacheSettingsStore } from "@tomato/database";
 import type { SemanticCacheDependencies } from "../src/cache/semantic-cache.types.js";
 import type {
   ExactCacheStore,
@@ -50,6 +51,7 @@ export const exactFixture = (
     rpm?: number;
     hooks?: boolean;
     semantic?: SemanticCacheDependencies;
+    cacheSettings?: CacheSettingsStore;
   } = {},
 ) => {
   const cache = memoryExactCache();
@@ -69,6 +71,7 @@ export const exactFixture = (
     options.cache ?? cache.store,
     options.teamId,
     options.semantic,
+    options.cacheSettings,
   );
   const ask = (payload: unknown = faq, headers: Record<string, string> = {}) =>
     f.client.request({

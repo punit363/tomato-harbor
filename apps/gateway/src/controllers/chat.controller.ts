@@ -1,3 +1,4 @@
+import type { CacheSettingsStore } from "@tomato/database";
 import type { SemanticCacheDependencies } from "../cache/semantic-cache.types.js";
 import { prepareExactCache } from "../cache/exact-cache.session.js";
 import type { ExactCacheStore } from "../cache/exact-cache.types.js";
@@ -50,6 +51,7 @@ export const createChatCompletion =
     topics?: TopicPolicyStore,
     cache?: ExactCacheStore,
     semantic?: SemanticCacheDependencies,
+    cacheSettings?: CacheSettingsStore,
   ): RequestHandler =>
   async (request, reply) => {
     const parsed = chatCompletionSchema.safeParse(request.body);
@@ -181,6 +183,7 @@ export const createChatCompletion =
       budget,
       store: cache,
       semantic,
+      settingsStore: cacheSettings,
       signal: cancellation.signal,
     });
 
