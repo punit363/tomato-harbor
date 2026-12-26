@@ -479,3 +479,9 @@ See [supported schema profile, worker/buffer bounds, errors, accounting and roll
 Eligible malformed/schema-invalid structured answers receive one guarded correction generation on the actual responding provider/model, with retries/fallback disabled for repair. Fresh topic/PII checks, independent reservation/settlement, cancellation and final Ajv validation apply. No recursive repairs or invalid partial SSE are delivered. Both generations remain accounted for; response usage describes the delivered answer.
 
 See [eligibility, request flow, accounting, trace evidence and limitations](docs/schema-repair.md). Apply `0014_repair_trace_metadata` and upgrade strict trace readers before enabling new producers. No dependency, service or environment setting is added.
+
+## Hosted Gemini embeddings foundation
+
+The gateway now has an internal Gemini embedding module for the future semantic cache. It uses existing `GEMINI_API_KEY`, `gemini-embedding-001`, semantic-similarity task type and validated 768-dimensional normalized vectors. Same-model token preflight prevents oversized input from reaching embedding; PII-bearing input is ineligible. Deadlines, bounded concurrency, local quota/cooldown and safe errors apply.
+
+No local model, dependency, service or workspace is added. This foundation is not connected to chat completion/cache reuse yet. See [implementation, limits and opt-in live verification](docs/gemini-embeddings.md). `bun run --cwd apps/gateway verify:embeddings --live` runs bounded synthetic live checks; normal tests never call the provider.

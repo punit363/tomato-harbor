@@ -87,6 +87,9 @@ const envSchema = z.object({
   GEMINI_API_KEY: optionalValue.optional(),
   OPENAI_MODEL: optionalValue.optional(),
   GEMINI_MODEL: optionalValue.optional(),
+  GEMINI_EMBEDDING_MODEL: z
+    .literal("gemini-embedding-001")
+    .default("gemini-embedding-001"),
 });
 
 export type GatewayConfig = z.infer<typeof envSchema>;
