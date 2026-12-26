@@ -1,3 +1,4 @@
+import { redactForInference } from "../guardrails/pii/apply-pii.js";
 import { watchClientCancellation } from "../utils/client-cancellation.js";
 import { createResponseAttribution } from "../routing/response-attribution.js";
 import { resolveRouting } from "../routing/resolve-routing.js";
@@ -56,10 +57,22 @@ export const createChatCompletion =
       return;
     }
 
-    const { model, stream, stream_options, ...input } = parsed.data;
+    const { model, stream, stream_options, ...rawInput } = parsed.data;
     const cancellation = watchClientCancellation(request, reply);
 
     if (cancellation.signal.aborted) return;
+
+    let input: ChatRequest;
+
+    try {
+      input = redactForInference(rawInput);
+    } catch (error) {
+      const failure = chatError(error);
+
+      reply.status(failure.status).json(failure.body);
+
+      return;
+    }
 
     let selection: Awaited<ReturnType<typeof resolveRouting>>;
 

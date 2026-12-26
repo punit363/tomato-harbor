@@ -76,6 +76,16 @@ export const traceEventSchema = z.strictObject({
       "internal_error",
     ])
     .optional(),
+  piiStatus: z.enum(["clean", "redacted", "rejected"]).optional(),
+  piiVersion: z.literal("patterns-v1").optional(),
+  redactions: z
+    .strictObject({
+      email: z.number().int().min(0).max(1000000),
+      phone: z.number().int().min(0).max(1000000),
+      aadhaar: z.number().int().min(0).max(1000000),
+      pan: z.number().int().min(0).max(1000000),
+    })
+    .optional(),
   httpStatus: z.number().int().min(100).max(599).optional(),
   durationMs: z.number().finite().nonnegative().optional(),
   firstChunkMs: z.number().finite().nonnegative().optional(),
