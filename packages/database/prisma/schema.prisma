@@ -178,6 +178,8 @@ model PromptTemplate {
 }
 
 model PromptVersion {
+  productionReferences PromptProduction[]
+  promotions PromptPromotion[]
   teamId String @map("team_id") @db.Uuid
   name String @db.VarChar(64)
   version Int
@@ -186,4 +188,27 @@ model PromptVersion {
   prompt PromptTemplate @relation(fields: [teamId, name], references: [teamId, name], onDelete: Restrict, onUpdate: NoAction)
   @@id([teamId, name, version])
   @@map("prompt_versions")
+}
+
+model PromptProduction {
+  teamId String @map("team_id") @db.Uuid
+  name String @db.VarChar(64)
+  version Int
+  revision Int
+  updatedAt DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)
+  target PromptVersion @relation(fields: [teamId, name, version], references: [teamId, name, version], onDelete: Restrict, onUpdate: NoAction)
+  @@id([teamId, name])
+  @@map("prompt_production")
+}
+
+model PromptPromotion {
+  teamId String @map("team_id") @db.Uuid
+  name String @db.VarChar(64)
+  revision Int
+  version Int
+  previousVersion Int? @map("previous_version")
+  changedAt DateTime @default(now()) @map("changed_at") @db.Timestamptz(6)
+  target PromptVersion @relation(fields: [teamId, name, version], references: [teamId, name, version], onDelete: Restrict, onUpdate: NoAction)
+  @@id([teamId, name, revision])
+  @@map("prompt_promotions")
 }

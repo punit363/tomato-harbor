@@ -5,6 +5,8 @@ import {
 } from "@tomato/contracts";
 import type { PrismaClient } from "../generated/prisma/client.js";
 import { vectorTransaction } from "../vectors/vector.persistence.js";
+import { createPromptProductionOperations } from "./prompt-production.store.js";
+import type { PromptProductionOperations } from "./prompt-production.store.js";
 import { createPromptVersionOperations } from "./prompt-version.store.js";
 
 export interface StoredPrompt {
@@ -18,7 +20,7 @@ export interface StoredPromptVersion extends StoredPrompt {
   version: number;
 }
 
-export interface PromptTemplateStore {
+export interface PromptTemplateStore extends Partial<PromptProductionOperations> {
   addVersion?: (
     teamId: string,
     name: string,
@@ -62,6 +64,7 @@ export const createPromptTemplateStore = (
   db: PrismaClient,
 ): PromptTemplateStore => ({
   ...createPromptVersionOperations(db),
+  ...createPromptProductionOperations(db),
   create: async (teamId, input) => {
     teamScope(teamId);
 

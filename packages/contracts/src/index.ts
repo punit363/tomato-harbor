@@ -85,3 +85,5 @@ export {
   promptVersionPathSchema,
   promptVersionInputSchema,
 } from "./prompt-templates.js";
+
+export { promptPromotionInputSchema } from "./prompt-templates.js";
