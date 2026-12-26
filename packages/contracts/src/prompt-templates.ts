@@ -101,3 +101,8 @@ export const promptVersionInputSchema = z.strictObject({
   expectedLatestVersion: promptVersionSchema.max(2147483646),
   template: z.string().min(1).max(16384),
 });
+
+export const promptPromotionInputSchema = z.strictObject({
+  version: promptVersionSchema,
+  expectedRevision: promptVersionSchema.max(2147483646),
+});

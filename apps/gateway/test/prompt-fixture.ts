@@ -3,6 +3,7 @@ import type {
   PromptTemplateStore,
   StoredPrompt,
   StoredPromptVersion,
+  StoredPromptProduction,
 } from "@tomato/database";
 import { buildApp } from "../src/app.js";
 import { readConfig } from "../src/config.js";
@@ -16,6 +17,16 @@ export const promptFixture = () => {
   const admin = "synthetic-admin-key-longer-than-thirty-two-characters";
   const rows = new Map<string, StoredPrompt>();
   const versions = new Map<string, StoredPromptVersion[]>();
+  const production = new Map<string, StoredPromptProduction>();
+  const history = new Map<
+    string,
+    {
+      revision: number;
+      version: number;
+      previousVersion: number | null;
+      changedAt: Date;
+    }[]
+  >();
   const prompts: PromptTemplateStore = {
     create: async (team, input) => {
       const id = `${team}:${input.name}`;
@@ -27,9 +38,24 @@ export const promptFixture = () => {
 
       rows.set(id, row);
       versions.set(id, [{ ...row, version: 1 }]);
+      production.set(id, {
+        ...row,
+        version: 1,
+        revision: 1,
+        updatedAt: row.createdAt,
+      });
+      history.set(id, [
+        {
+          version: 1,
+          revision: 1,
+          previousVersion: null,
+          changedAt: row.createdAt,
+        },
+      ]);
 
       return row;
     },
+
     get: async (team, name) => rows.get(`${team}:${name}`),
     addVersion: async (team, name, expected, template) => {
       const saved = versions.get(`${team}:${name}`);
@@ -49,12 +75,53 @@ export const promptFixture = () => {
 
       return row;
     },
+
     getVersion: async (team, name, version) =>
       versions.get(`${team}:${name}`)?.find((row) => row.version === version),
     listVersions: async (team, name, after = 0) => ({
       items: (versions.get(`${team}:${name}`) ?? [])
         .filter((row) => row.version > after)
         .map(({ version, createdAt }) => ({ version, createdAt })),
+      next: null,
+    }),
+    getProduction: async (team, name) => production.get(`${team}:${name}`),
+    setProduction: async (team, name, input) => {
+      const id = `${team}:${name}`;
+      const current = production.get(id);
+
+      if (!current) return undefined;
+
+      if (current.revision !== input.expectedRevision) return "conflict";
+
+      const target = versions
+        .get(id)
+        ?.find((row) => row.version === input.version);
+
+      if (!target) return undefined;
+
+      if (target.version === current.version) return current;
+
+      const changed = {
+        ...target,
+        revision: current.revision + 1,
+        updatedAt: new Date(),
+      };
+
+      production.set(id, changed);
+      history.get(id)!.push({
+        version: changed.version,
+        revision: changed.revision,
+        previousVersion: current.version,
+        changedAt: changed.updatedAt,
+      });
+
+      return changed;
+    },
+
+    listPromotions: async (team, name, after = 0) => ({
+      items: (history.get(`${team}:${name}`) ?? []).filter(
+        (row) => row.revision > after,
+      ),
       next: null,
     }),
     list: async (team) => ({
@@ -110,5 +177,24 @@ export const promptFixture = () => {
       payload: { template, expectedLatestVersion },
     });
 
-  return { client, author, render, version, admin, teamId, otherId, key };
+  const promote = (version: number, expectedRevision: number, team = teamId) =>
+    client.request({
+      url: `/api/admin/teams/${team}/prompts/refund/production`,
+      method: "PUT",
+      headers: { authorization: `Bearer ${admin}` },
+      payload: { version, expectedRevision },
+    });
+
+  return {
+    client,
+    author,
+    render,
+    version,
+    promote,
+    prompts,
+    admin,
+    teamId,
+    otherId,
+    key,
+  };
 };

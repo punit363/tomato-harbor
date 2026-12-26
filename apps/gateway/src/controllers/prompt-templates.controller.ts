@@ -7,7 +7,10 @@ import {
   promptTemplateInputSchema,
   promptVersionSchema,
 } from "@tomato/contracts";
-import type { PromptTemplateStore } from "@tomato/database";
+import type {
+  PromptTemplateStore,
+  StoredPromptProduction,
+} from "@tomato/database";
 import type { RequestHandler } from "express";
 
 export const promptTemplateController =
@@ -55,6 +58,7 @@ export const promptTemplateController =
       (renderBody && !renderBody.success)
     ) {
       reply.status(400).json({ error: { code: "invalid_prompt_request" } });
+
       return;
     }
 
@@ -67,19 +71,24 @@ export const promptTemplateController =
 
         if (saved === "conflict") {
           reply.status(409).json({ error: { code: "prompt_name_conflict" } });
+
           return;
         }
+
         if (!saved) {
           reply.status(404).json({ error: { code: "prompt_team_not_found" } });
+
           return;
         }
 
         reply.status(201).json({ ...saved, variables: compiled.variables });
+
         return;
       }
 
       if (operation === "list") {
         reply.json(await store.list(team.data, query.data.after));
+
         return;
       }
 
@@ -87,25 +96,40 @@ export const promptTemplateController =
         ? renderBody.data.version
         : undefined;
 
+      if (
+        operation === "render" &&
+        requestedVersion === undefined &&
+        !store.getProduction
+      )
+        throw new Error();
+
       if (requestedVersion !== undefined && !store.getVersion)
         throw new Error();
 
       const saved =
         requestedVersion !== undefined
           ? await store.getVersion!(team.data, name!.data!, requestedVersion)
-          : await store.get(team.data, name!.data!);
+          : operation === "render"
+            ? await store.getProduction!(team.data, name!.data!)
+            : await store.get(team.data, name!.data!);
 
       if (!saved) {
         reply.status(404).json({ error: { code: "prompt_not_found" } });
+
         return;
       }
 
       if (operation === "render" && renderBody?.success) {
         reply.json({
           name: saved.name,
-          version: requestedVersion ?? 1,
+          version:
+            requestedVersion ?? (saved as StoredPromptProduction).version,
+          ...(requestedVersion === undefined
+            ? { productionRevision: (saved as StoredPromptProduction).revision }
+            : {}),
           ...renderPrompt(saved.template, renderBody.data.variables),
         });
+
         return;
       }
 

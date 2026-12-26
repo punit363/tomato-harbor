@@ -108,3 +108,8 @@ export {
   type StoredPrompt,
   type StoredPromptVersion,
 } from "./prompts/prompt-template.store.js";
+
+export type {
+  StoredPromptProduction,
+  PromptProductionOperations,
+} from "./prompts/prompt-production.store.js";

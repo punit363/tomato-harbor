@@ -505,3 +505,7 @@ Cache TTL and semantic similarity can be configured through the existing admin A
 [Team and prompt isolation](docs/cache-prompt-isolation.md) binds both cache paths to authenticated team, prompt labels and actual instruction context.
 
 [Cache metrics](docs/cache-metrics.md) expose persisted stage outcomes, hit rates, lookup latency and explicitly approximate gross output-cost estimates through existing admin analytics.
+
+## Prompt lifecycle
+
+[Prompt templates](docs/prompt-templates.md) provide team-scoped named instructions with strict literal variable substitution. [Immutable versions](docs/prompt-versions.md) add admin-authored numbered bodies and explicit render pins. [Production promotion and rollback](docs/prompt-production.md) move a revision-checked pointer without restarting the gateway, with persistent change history. Rendering is standalone; automatic chat binding and evaluations remain subsequent work.
