@@ -1,3 +1,4 @@
+import { emptyTopicStore } from "./topic-policy.fake.js";
 import { randomUUID } from "node:crypto";
 import type {
   RoutingConfiguration,
@@ -9,6 +10,7 @@ import {
   type IdentityStore,
   type RoutingStore,
   type RoutingView,
+  type TopicPolicyStore,
 } from "@tomato/database";
 import { buildApp } from "../src/app.js";
 import { readConfig } from "../src/config.js";
@@ -71,6 +73,7 @@ export const routingFixture = (
     fakeProvider({ name: "gemini", model: "gemini-model" }),
   ],
   provided?: RoutingStore,
+  topicPolicies: TopicPolicyStore = emptyTopicStore(),
 ) => {
   const fake = fakeRoutingStore();
   const teamA = randomUUID();
@@ -137,6 +140,7 @@ export const routingFixture = (
       { emit: (event) => events.push(event) },
       undefined,
       provided ?? fake.store,
+      topicPolicies,
     ),
   );
   const admin = (team: string, method = "GET", payload?: unknown) =>

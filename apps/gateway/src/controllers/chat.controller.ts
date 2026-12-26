@@ -1,3 +1,4 @@
+import { enforceTopics } from "../guardrails/topics/enforce-topics.js";
 import { redactForInference } from "../guardrails/pii/apply-pii.js";
 import { watchClientCancellation } from "../utils/client-cancellation.js";
 import { createResponseAttribution } from "../routing/response-attribution.js";
@@ -5,7 +6,11 @@ import { resolveRouting } from "../routing/resolve-routing.js";
 import { RoutingError } from "../routing/routing-error.js";
 import { traceContext } from "../tracing/trace.context.js";
 import { providerWithTrace } from "../tracing/trace.provider.js";
-import type { BudgetStore, RoutingStore } from "@tomato/database";
+import type {
+  BudgetStore,
+  RoutingStore,
+  TopicPolicyStore,
+} from "@tomato/database";
 import type { PricingCatalog } from "../pricing/pricing-catalog.js";
 import type { ModelLimits } from "../budgets/execution/model-limits.js";
 import { providerWithBudget } from "../budgets/execution/budget.provider.js";
@@ -41,6 +46,7 @@ export const createChatCompletion =
       limits?: ModelLimits;
     } = {},
     routing?: RoutingStore,
+    topics?: TopicPolicyStore,
   ): RequestHandler =>
   async (request, reply) => {
     const parsed = chatCompletionSchema.safeParse(request.body);
@@ -65,8 +71,19 @@ export const createChatCompletion =
     let input: ChatRequest;
 
     try {
+      await enforceTopics(
+        rawInput,
+        request.identity!.teamId,
+        topics,
+        cancellation.signal,
+      );
+
+      if (cancellation.signal.aborted || reply.destroyed) return;
+
       input = redactForInference(rawInput);
     } catch (error) {
+      if (cancellation.signal.aborted || reply.destroyed) return;
+
       const failure = chatError(error);
 
       reply.status(failure.status).json(failure.body);

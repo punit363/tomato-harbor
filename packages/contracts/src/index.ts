@@ -32,3 +32,10 @@ export {
   type RoutingPolicy,
   type RoutingConfiguration,
 } from "./routing-policies.js";
+
+export {
+  normalizeTopicText,
+  topicPolicySchema,
+  type BlockedTopic,
+  type TopicPolicy,
+} from "./topic-policies.js";

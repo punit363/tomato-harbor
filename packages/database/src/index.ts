@@ -71,3 +71,10 @@ export {
   type LatencyTarget,
   type LatencyObservation,
 } from "./routing/routing.types.js";
+
+export { createTopicPolicyStore } from "./topics/topic-policy.store.js";
+export {
+  TopicPolicyError,
+  type TopicPolicyStore,
+  type TopicPolicyView,
+} from "./topics/topic-policy.types.js";

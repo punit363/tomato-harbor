@@ -1,8 +1,8 @@
 # Input PII redaction
 
-The gateway applies deterministic pattern redaction to supported text requests before routing or provider execution. One sanitized request copy feeds all candidate selection, budget preflight, retries and fallback. The original input is not mutated, and no replacement-to-original lookup map is retained.
+The gateway applies deterministic pattern redaction to supported text requests after [team topic evaluation](blocked-topics.md) and before routing or provider execution. One sanitized request copy feeds all candidate selection, budget preflight, retries and fallback. The original input is not mutated, and no replacement-to-original lookup map is retained.
 
-This is the PII portion of M5 plus Hindi/mixed-digit support, not completed guardrails. Blocked-topic enforcement, JSON Schema output validation/repair, caching and the dashboard remain separate work.
+This is the PII portion of M5 plus Hindi/mixed-digit support, not completed guardrails. Team blocked-topic enforcement is now connected separately. JSON Schema output validation/repair, caching and the dashboard remain separate work.
 
 ## Supported patterns
 

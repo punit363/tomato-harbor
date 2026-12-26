@@ -41,6 +41,9 @@ export const fixture = async () => {
       await database.db.traceRecord.deleteMany({
         where: { requestId: { in: requests } },
       });
+      await database.db.teamTopicPolicy.deleteMany({
+        where: { teamId: { in: [team.id, other.id] } },
+      });
       await database.db.teamRoutingPolicy.deleteMany({
         where: { teamId: { in: [team.id, other.id] } },
       });

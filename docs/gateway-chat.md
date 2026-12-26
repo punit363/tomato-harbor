@@ -84,7 +84,7 @@ Provider authentication failures are upstream failures (502), not a rejection of
 
 Tests use the actual Express server and, in compatibility cases, the official OpenAI client against an ephemeral localhost port with fake identity/provider dependencies. Provider adapter tests separately exercise the SDK using injected fake fetch. No live provider, PostgreSQL, Redis or deployment end-to-end tests were run. Live provider calls require user permission under repository instructions.
 
-Team routing policies and tracing are now connected; see their dedicated guides. Input PII redaction is connected as described in [PII redaction](pii-redaction.md). Blocked topics, JSON repair, prompt registry and exact contest evaluation-team hooks remain separate work. Full readiness remains 503. Keep the existing localhost default while those controls are being developed. Attempt, response-establishment and active-stream idle deadlines are described below.
+Team routing policies and tracing are now connected; see their dedicated guides. Input PII redaction is connected as described in [PII redaction](pii-redaction.md). Team [blocked-topic policies](blocked-topics.md) are now enforced before redaction. JSON repair, prompt registry and exact contest evaluation-team hooks remain separate work. Full readiness remains 503. Keep the existing localhost default while those controls are being developed. Attempt, response-establishment and active-stream idle deadlines are described below.
 
 ## Request-scoped chaos testing
 
