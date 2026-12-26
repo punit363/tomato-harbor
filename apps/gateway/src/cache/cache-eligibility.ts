@@ -4,28 +4,10 @@ import { EXACT_CACHE_MAX_BYTES } from "./exact-cache.types.js";
 import type { ChatRequest } from "../providers/provider.types.js";
 import { redactRequest } from "../guardrails/pii/redact-request.js";
 
-import { publicFaqIntent } from "./public-faq.js";
+import { cacheAdmission } from "./cache-admission.js";
 
-export const eligibleExactRequest = (request: ChatRequest): boolean => {
-  const message = request.messages[0];
-
-  if (
-    request.messages.length !== 1 ||
-    !message ||
-    message.role !== "user" ||
-    typeof message.content !== "string" ||
-    Object.keys(message).some((key) => !["role", "content"].includes(key)) ||
-    request.tools !== undefined ||
-    request.tool_choice !== undefined ||
-    request.parallel_tool_calls !== undefined ||
-    request.response_format !== undefined ||
-    request.user !== undefined ||
-    (request.n ?? 1) !== 1
-  )
-    return false;
-
-  return publicFaqIntent(message.content) !== undefined;
-};
+export const eligibleExactRequest = (request: ChatRequest): boolean =>
+  cacheAdmission(request).allowed;
 
 const cacheableCompletion = z.looseObject({
   object: z.literal("chat.completion"),

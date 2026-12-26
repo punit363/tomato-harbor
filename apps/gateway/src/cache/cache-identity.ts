@@ -24,8 +24,8 @@ type CacheIdentity = CacheKeyInput & {
 export const createCacheKeys = (identity: CacheIdentity) => ({
   exactKey: exactCacheKey(identity),
   semanticContextHash: cacheFingerprint({
-    cacheVersion: "semantic-v2",
-    eligibilityVersion: "public-faq-prompt-v1",
+    cacheVersion: "semantic-v3",
+    eligibilityVersion: "public-faq-negative-v1",
     ...identity,
     // Remove only the final user question, retaining all rendered instruction bytes/roles.
     request: {
