@@ -77,3 +77,38 @@ test("proxy hides connection diagnostics and rejects unapproved queries", async 
     400,
   );
 });
+
+test("oversized streaming bodies are cancelled before full buffering", async () => {
+  let chunks = 0;
+  let cancelled = false;
+  let calls = 0;
+  const stream = new ReadableStream({
+    pull(controller) {
+      chunks += 1;
+      controller.enqueue(new Uint8Array(16384));
+    },
+    cancel() {
+      cancelled = true;
+    },
+  });
+  const request = new Request("http://localhost/", {
+    method: "POST",
+    headers,
+    body: stream,
+    duplex: "half",
+  } as RequestInit);
+  const response = await proxyAdmin(
+    request,
+    ["teams"],
+    "http://127.0.0.1:4000",
+    (async () => {
+      calls += 1;
+      return Response.json({});
+    }) as typeof fetch,
+  );
+
+  assert.equal(response.status, 413);
+  assert.equal(cancelled, true);
+  assert.ok(chunks <= 6);
+  assert.equal(calls, 0);
+});

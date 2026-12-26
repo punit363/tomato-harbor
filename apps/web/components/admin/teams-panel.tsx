@@ -72,6 +72,9 @@ export const TeamsPanel = ({
         title="Create team"
         label="Create team and key"
         submit={async (data) => {
+          if (secret)
+            throw new Error("Save and dismiss the existing key first.");
+
           const result = await api("teams", "POST", {
             name: data.get("name"),
             rpm: Number(data.get("rpm")),

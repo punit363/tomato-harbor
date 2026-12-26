@@ -1,9 +1,7 @@
 import type { PrismaClient } from "./generated/prisma/client.js";
 
 export interface DirectoryStore {
-  teams: (
-    after?: string,
-  ) => Promise<{
+  teams: (after?: string) => Promise<{
     items: { id: string; name: string; active: boolean }[];
     next: string | null;
   }>;

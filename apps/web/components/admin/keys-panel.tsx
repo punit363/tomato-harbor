@@ -13,7 +13,7 @@ type Key = {
 
 export const KeysPanel = ({ api, team }: { api: AdminApi; team: string }) => {
   const [keys, setKeys] = useState<Key[]>([]);
-  const [secret, setSecret] = useState("");
+  const [secrets, setSecrets] = useState<string[]>([]);
   const [message, setMessage] = useState("");
   const [after, setAfter] = useState<string | null>(null);
   const load = async (cursor?: string) => {
@@ -43,7 +43,7 @@ export const KeysPanel = ({ api, team }: { api: AdminApi; team: string }) => {
         rotate ? { name: key.name, rpm: key.rpm } : undefined,
       );
 
-      if (rotate) setSecret(String(data.api_key));
+      if (rotate) setSecrets((old) => [...old, String(data.api_key)]);
 
       await load();
       setMessage("Key updated.");
@@ -95,7 +95,7 @@ export const KeysPanel = ({ api, team }: { api: AdminApi; team: string }) => {
             name: data.get("name"),
             rpm: Number(data.get("rpm")),
           });
-          setSecret(String(result.api_key));
+          setSecrets((old) => [...old, String(result.api_key)]);
           await load();
         }}
       >
@@ -109,13 +109,19 @@ export const KeysPanel = ({ api, team }: { api: AdminApi; team: string }) => {
           max={2147483647}
         />
       </ActionForm>
-      {secret && (
-        <section className="secret">
+      {secrets.map((secret) => (
+        <section className="secret" key={secret}>
           <h2>New key · shown once</h2>
           <code>{secret}</code>
-          <button onClick={() => setSecret("")}>Dismiss key</button>
+          <button
+            onClick={() =>
+              setSecrets((old) => old.filter((value) => value !== secret))
+            }
+          >
+            Dismiss key
+          </button>
         </section>
-      )}
+      ))}
     </>
   );
 };
