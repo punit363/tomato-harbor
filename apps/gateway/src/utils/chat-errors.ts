@@ -1,3 +1,4 @@
+import { PiiRedactionError } from "../guardrails/pii/pii.types.js";
 import type { ApiErrorResponse } from "@tomato/contracts";
 import { BudgetExecutionError } from "../budgets/execution/budget-execution-error.js";
 import { ProviderError } from "../providers/provider-error.js";
@@ -9,6 +10,20 @@ export const chatError = (
   body: ApiErrorResponse;
   retryAfter?: string;
 } => {
+  if (error instanceof PiiRedactionError) {
+    return {
+      status: error.status,
+      body: {
+        error: {
+          message: "Request cannot be safely redacted.",
+          type: error.status === 400 ? "invalid_request_error" : "server_error",
+          code: error.code,
+          param: null,
+        },
+      },
+    };
+  }
+
   if (error instanceof BudgetExecutionError) {
     return {
       status: error.status,

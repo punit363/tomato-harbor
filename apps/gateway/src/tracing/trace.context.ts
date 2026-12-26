@@ -12,6 +12,7 @@ export interface TraceContext {
   sequence: { value: number };
   attemptId?: string;
   routing?: () => RoutingTraceFields;
+  pii?: Pick<TraceEvent, "piiVersion" | "redactions" | "piiStatus">;
 }
 
 export const traceContext = new AsyncLocalStorage<TraceContext>();
@@ -49,7 +50,7 @@ export const emitTrace = (
       ...(identity ? { teamId: identity.teamId, keyId: identity.keyId } : {}),
       ...(context.attemptId ? { attemptId: context.attemptId } : {}),
       ...intent,
-      ...(fields.kind === "request" ? routing : {}),
+      ...(fields.kind === "request" ? { ...routing, ...context.pii } : {}),
       ...fields,
     });
   } catch {

@@ -128,3 +128,48 @@ test("raw provider/model attribution and unbounded counters cannot enter persist
     );
   }
 });
+
+test("PII trace metadata accepts only bounded category counts, status and version", async () => {
+  const f = fixture();
+  const raw = JSON.parse(message().fields[1]!);
+  const event = {
+    ...raw,
+    piiVersion: "patterns-v1",
+    piiStatus: "redacted",
+    redactions: { email: 1, phone: 2, aadhaar: 0, pan: 0 },
+  };
+
+  await persistTraceMessage(message(event), f.store, "stream");
+
+  assert.deepEqual(JSON.parse(f.records.get(event.eventId)!), event);
+
+  for (const invalid of [
+    { redactions: { email: "test@example.com", phone: 0, aadhaar: 0, pan: 0 } },
+    { redactions: { email: -1, phone: 0, aadhaar: 0, pan: 0 } },
+    { redactions: { email: 1.5, phone: 0, aadhaar: 0, pan: 0 } },
+    { redactions: { email: 1000001, phone: 0, aadhaar: 0, pan: 0 } },
+    {
+      redactions: {
+        email: 0,
+        phone: 0,
+        aadhaar: 0,
+        pan: 0,
+        matched: "test@example.com",
+      },
+    },
+    { piiVersion: "test@example.com" },
+    { piiStatus: "test@example.com" },
+  ]) {
+    const rejected = fixture();
+
+    await persistTraceMessage(
+      message({ ...event, ...invalid }),
+      rejected.store,
+      "stream",
+    );
+
+    assert.equal(rejected.records.size, 0);
+    assert.equal(rejected.rejections[0]?.reason, "invalid_event");
+    assert.doesNotMatch(JSON.stringify(rejected.rejections), /test@example/);
+  }
+});
