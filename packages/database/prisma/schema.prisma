@@ -13,6 +13,8 @@ model Team {
   active Boolean @default(true)
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   keys ApiKey[]
+  budget TeamBudget?
+  budgetAccounts BudgetAccount[]
   @@map("teams")
 }
 model ApiKey {
@@ -27,4 +29,53 @@ model ApiKey {
   team Team @relation(fields: [teamId], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "api_keys_team_id_teams_id_fk")
   @@index([teamId], map: "api_keys_team_id_idx")
   @@map("api_keys")
+}
+
+model TeamBudget {
+  teamId String @id @map("team_id") @db.Uuid
+  tokenLimit BigInt? @map("token_limit")
+  nanorupeeLimit BigInt? @map("nanorupee_limit")
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  team Team @relation(fields: [teamId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  @@map("team_budgets")
+}
+model BudgetAccount {
+  teamId String @map("team_id") @db.Uuid
+  periodStart DateTime @map("period_start") @db.Date
+  spentTokens BigInt @default(0) @map("spent_tokens")
+  spentNanorupees BigInt @default(0) @map("spent_nanorupees")
+  heldTokens BigInt @default(0) @map("held_tokens")
+  heldNanorupees BigInt @default(0) @map("held_nanorupees")
+  team Team @relation(fields: [teamId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  reservations BudgetReservation[]
+  @@id([teamId, periodStart])
+  @@map("budget_accounts")
+}
+model BudgetReservation {
+  teamId String @map("team_id") @db.Uuid
+  id String @db.Uuid
+  periodStart DateTime @map("period_start") @db.Date
+  tokens BigInt
+  nanorupees BigInt
+  state String @default("reserved") @db.Text
+  fingerprint String @db.Text
+  pricingVersion String @map("pricing_version") @db.Text
+  pricingSnapshot Json @map("pricing_snapshot") @db.JsonB
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  account BudgetAccount @relation(fields: [teamId, periodStart], references: [teamId, periodStart], onDelete: Restrict, onUpdate: NoAction)
+  settlement BudgetSettlement?
+  @@id([teamId, id])
+  @@index([teamId, periodStart, state])
+  @@map("budget_reservations")
+}
+model BudgetSettlement {
+  teamId String @map("team_id") @db.Uuid
+  reservationId String @map("reservation_id") @db.Uuid
+  tokens BigInt
+  nanorupees BigInt
+  overrun Boolean
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  reservation BudgetReservation @relation(fields: [teamId, reservationId], references: [teamId, id], onDelete: Restrict, onUpdate: NoAction)
+  @@id([teamId, reservationId])
+  @@map("budget_settlements")
 }

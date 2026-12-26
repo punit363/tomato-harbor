@@ -1,5 +1,9 @@
 import { createServer } from "node:http";
-import { createDatabase, createIdentityStore } from "@tomato/database";
+import {
+  createBudgetStore,
+  createDatabase,
+  createIdentityStore,
+} from "@tomato/database";
 import { buildApp } from "./app.js";
 import { readConfig } from "./config.js";
 
@@ -28,6 +32,7 @@ const main = async () => {
     undefined,
     redis ? createRedisCircuitStore(redis) : undefined,
     redis ? createRedisRateLimitStore(redis) : undefined,
+    database ? createBudgetStore(database.db) : undefined,
   );
   const server = createServer({ requestTimeout: 30_000 }, app);
   let closing = false;

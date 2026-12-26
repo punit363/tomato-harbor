@@ -47,6 +47,10 @@
     "test:redis": {
       "cache": false,
       "env": ["REDIS_COMPONENT_TEST_URL"]
+    },
+    "test:budgets": {
+      "cache": false,
+      "env": ["BUDGET_COMPONENT_TEST_URL"]
     }
   }
 }

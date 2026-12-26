@@ -18,7 +18,9 @@
     "db:diff": "bun --bun prisma migrate diff --from-empty --to-schema prisma/schema.prisma --script",
     "db:baseline": "bun --env-file=../../.env scripts/migrate.ts --baseline",
     "db:check": "bun --env-file=../../.env scripts/migrate.ts --check",
-    "generate": "bun --bun prisma generate"
+    "generate": "bun --bun prisma generate",
+    "test": "bun test ./test",
+    "test:budgets": "bun --no-env-file test ./verification/budgets"
   },
   "dependencies": {
     "@prisma/client": "^7.0.0",
