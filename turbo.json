@@ -56,6 +56,10 @@
     "test:traces": {
       "cache": false,
       "env": ["TRACE_COMPONENT_TEST_URL"]
+    },
+    "test:routing": {
+      "cache": false,
+      "env": ["ROUTING_COMPONENT_TEST_URL"]
     }
   }
 }

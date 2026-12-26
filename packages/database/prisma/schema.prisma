@@ -15,6 +15,7 @@ model Team {
   keys ApiKey[]
   budget TeamBudget?
   budgetAccounts BudgetAccount[]
+  routingPolicy TeamRoutingPolicy?
   @@map("teams")
 }
 model ApiKey {
@@ -103,4 +104,13 @@ model TraceRejection {
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   @@id([stream, messageId])
   @@map("trace_rejections")
+}
+
+model TeamRoutingPolicy {
+  teamId String @id @map("team_id") @db.Uuid
+  revision Int
+  config Json @db.JsonB
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  team Team @relation(fields: [teamId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  @@map("team_routing_policies")
 }

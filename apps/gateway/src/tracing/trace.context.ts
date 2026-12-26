@@ -34,6 +34,10 @@ export const emitTrace = (
           requestedModelHash: routing.requestedModelHash,
           preferredProvider: routing.preferredProvider,
           preferredModelHash: routing.preferredModelHash,
+          routingStrategy: routing.routingStrategy,
+          routingRevision: routing.routingRevision,
+          routingBasis: routing.routingBasis,
+          routeHash: routing.routeHash,
         }
       : {};
 

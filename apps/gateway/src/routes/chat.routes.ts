@@ -1,4 +1,4 @@
-import type { BudgetStore } from "@tomato/database";
+import type { BudgetStore, RoutingStore } from "@tomato/database";
 import type { PricingCatalog } from "../pricing/pricing-catalog.js";
 import type { ModelLimits } from "../budgets/execution/model-limits.js";
 import { Router } from "express";
@@ -26,13 +26,20 @@ export const createChatRouter = (
     catalog?: PricingCatalog;
     limits?: ModelLimits;
   } = {},
+  routing?: RoutingStore,
 ) => {
   const router = Router();
 
   router.post(
     "/chat/completions",
     createRateLimitMiddleware(rateLimits),
-    createChatCompletion(providers, enableEvaluationHooks, circuits, budget),
+    createChatCompletion(
+      providers,
+      enableEvaluationHooks,
+      circuits,
+      budget,
+      routing,
+    ),
   );
 
   return router;

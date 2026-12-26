@@ -80,6 +80,10 @@ jobs:
         env:
           TRACE_COMPONENT_TEST_URL: postgresql://tomato:ci-only-password@localhost:5432/tomato_ci
         run: bun run --cwd packages/database test:traces
+      - name: PostgreSQL routing component checks
+        env:
+          ROUTING_COMPONENT_TEST_URL: postgresql://tomato:ci-only-password@localhost:5432/tomato_ci
+        run: bun run --cwd packages/database test:routing
       - name: PostgreSQL constraints
         if: hashFiles('packages/database/verification/schema-constraints.sql') != ''
         env:

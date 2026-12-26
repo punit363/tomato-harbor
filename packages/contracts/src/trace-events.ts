@@ -26,6 +26,24 @@ export const traceEventSchema = z.strictObject({
     .optional(),
   fallback: z.boolean().optional(),
   fallbackAttempted: z.boolean().optional(),
+  routingStrategy: z
+    .enum(["priority", "cheapest", "fastest", "quality"])
+    .optional(),
+  routingRevision: z.number().int().nonnegative().max(2147483647).optional(),
+  routingBasis: z
+    .enum([
+      "explicit_model",
+      "configured_priority",
+      "price_quote",
+      "observed_latency",
+      "operator_quality",
+      "insufficient_observations",
+    ])
+    .optional(),
+  routeHash: z
+    .string()
+    .regex(/^[a-f0-9]{64}$/)
+    .optional(),
   routeAttempts: z.number().int().nonnegative().safe().optional(),
   modelHash: z
     .string()

@@ -11,7 +11,7 @@ Configure REDIS_URL for shared RPM and circuit admission, run the existing datab
 
 Do not place provider credentials in client applications. A partial key/model pair leaves that provider unavailable. No provider credentials are required for component tests. This feature does not perform model discovery or pick a model ID automatically.
 
-Known model IDs select the matching configured provider. `auto` and unknown IDs use the first available configured provider, OpenAI before Gemini. If both providers use the same model ID, configured order resolves the match. This is initial selection, not tenant policy routing. Each provider can receive up to two SDK attempts, including one retry, before a retryable failure selects an alternate.
+Known model IDs select the matching configured provider. `auto` and unknown IDs use the first available configured provider, OpenAI before Gemini. If both providers use the same model ID, configured order resolves the match. This remains the default for teams without a saved policy; [team routing](team-routing.md) now supplies durable defaults, named overrides and ranking for configured teams. Each provider can receive up to two SDK attempts, including one retry, before a retryable failure selects an alternate.
 
 ## Client example
 
@@ -84,7 +84,7 @@ Provider authentication failures are upstream failures (502), not a rejection of
 
 Tests use the actual Express server and, in compatibility cases, the official OpenAI client against an ephemeral localhost port with fake identity/provider dependencies. Provider adapter tests separately exercise the SDK using injected fake fetch. No live provider, PostgreSQL, Redis or deployment end-to-end tests were run. Live provider calls require user permission under repository instructions.
 
-This slice does not implement per-team routing policies, PII redaction, blocked topics, JSON repair, tracing, prompt registry or exact contest evaluation hooks. Full readiness remains 503. Keep the existing localhost default while those controls are being developed. Attempt, response-establishment and active-stream idle deadlines are described below.
+Team routing policies and tracing are now connected; see their dedicated guides. PII redaction, blocked topics, JSON repair, prompt registry and exact contest evaluation-team hooks remain separate work. Full readiness remains 503. Keep the existing localhost default while those controls are being developed. Attempt, response-establishment and active-stream idle deadlines are described below.
 
 ## Request-scoped chaos testing
 

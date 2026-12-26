@@ -62,3 +62,12 @@ export type {
   ObservationWindow,
   TraceSearch,
 } from "./observability/observability.types.js";
+
+export { createRoutingStore } from "./routing/routing.store.js";
+export {
+  RoutingPolicyError,
+  type RoutingStore,
+  type RoutingView,
+  type LatencyTarget,
+  type LatencyObservation,
+} from "./routing/routing.types.js";

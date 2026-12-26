@@ -1,8 +1,9 @@
 import { createResponseAttribution } from "../routing/response-attribution.js";
-import { selectProvider } from "../services/chat.service.js";
+import { resolveRouting } from "../routing/resolve-routing.js";
+import { RoutingError } from "../routing/routing-error.js";
 import { traceContext } from "../tracing/trace.context.js";
 import { providerWithTrace } from "../tracing/trace.provider.js";
-import type { BudgetStore } from "@tomato/database";
+import type { BudgetStore, RoutingStore } from "@tomato/database";
 import type { PricingCatalog } from "../pricing/pricing-catalog.js";
 import type { ModelLimits } from "../budgets/execution/model-limits.js";
 import { providerWithBudget } from "../budgets/execution/budget.provider.js";
@@ -37,6 +38,7 @@ export const createChatCompletion =
       catalog?: PricingCatalog;
       limits?: ModelLimits;
     } = {},
+    routing?: RoutingStore,
   ): RequestHandler =>
   async (request, reply) => {
     const parsed = chatCompletionSchema.safeParse(request.body);
@@ -54,9 +56,47 @@ export const createChatCompletion =
     }
 
     const { model, stream, stream_options, ...input } = parsed.data;
+    let selection: Awaited<ReturnType<typeof resolveRouting>>;
+
+    try {
+      selection = await resolveRouting({
+        teamId: request.identity!.teamId,
+        model,
+        request: input,
+        providers,
+        route: request.get("x-tomato-route"),
+        store: routing,
+        catalog: budget.catalog,
+        limits: budget.limits,
+      });
+    } catch (error) {
+      const failure =
+        error instanceof RoutingError
+          ? {
+              status: error.status,
+              body: {
+                error: {
+                  message: "Routing policy could not select a provider.",
+                  type:
+                    error.status === 400
+                      ? "invalid_request_error"
+                      : "server_error",
+                  code: error.code,
+                  param: null,
+                },
+              },
+            }
+          : chatError(error);
+
+      reply.status(failure.status).json(failure.body);
+
+      return;
+    }
+
     const attribution = createResponseAttribution(
       model,
-      selectProvider(providers, model),
+      selection.providers[0],
+      selection.metadata,
     );
     const context = traceContext.getStore();
 
@@ -83,20 +123,21 @@ export const createChatCompletion =
     }
 
     const provider = providerWithFallback(
-      availableForRequest(providers, failedProvider).map((candidate) =>
-        providerWithCircuit(
-          providerWithTrace(
-            providerWithBudget(
-              providerWithTimeouts(candidate, attemptTimeouts),
-              {
-                ...budget,
-                teamId: request.identity!.teamId,
-                requestId: request.requestId,
-              },
+      availableForRequest(selection.providers, failedProvider).map(
+        (candidate) =>
+          providerWithCircuit(
+            providerWithTrace(
+              providerWithBudget(
+                providerWithTimeouts(candidate, attemptTimeouts),
+                {
+                  ...budget,
+                  teamId: request.identity!.teamId,
+                  requestId: request.requestId,
+                },
+              ),
             ),
+            circuits,
           ),
-          circuits,
-        ),
       ),
       model,
       attribution.observer,
