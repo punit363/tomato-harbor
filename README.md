@@ -428,7 +428,7 @@ The gateway emits metadata-only request, per-attempt and budget-finalization eve
 
 The buffer retains at most 1,000 events for 30 seconds, reports overflow/expiration/failure counters, and uses approximate Redis stream retention of 100,000 entries. Retries preserve event IDs for consumer deduplication; delivery can duplicate or drop. Authenticated `GET /api/admin/observability/producer` exposes process-local counters with no-store. No new dependencies/configuration/migrations are required. See [trace flow, privacy and delivery limits](docs/trace-producer.md).
 
-This is task 2.13's producer, not completed observability: consumer/PostgreSQL trace storage is implemented by the independent worker below; analytics/dashboard, agent session correlation and provider health timelines remain separate features. Durable budget records stay independent and authoritative; Redis acknowledgment alone does not establish trace-store persistence.
+This is task 2.13's producer, not completed observability: consumer/PostgreSQL trace storage is implemented by the independent worker below; dashboard, agent session correlation and provider health timelines remain separate features. Initial trace and analytics read APIs are available below. Durable budget records stay independent and authoritative; Redis acknowledgment alone does not establish trace-store persistence.
 
 ## Trace consumer and PostgreSQL persistence
 
@@ -436,4 +436,10 @@ This is task 2.13's producer, not completed observability: consumer/PostgreSQL t
 
 Apply additive migrations, configure existing DATABASE_URL/REDIS_URL and run `bun run dev:trace-worker`; provider credentials are unnecessary. Compiled startup uses `bun run --cwd apps/trace-worker start` after build. Worker failures do not add a dependency to gateway inference or budget settlement. See [worker lifecycle, persistence and recovery](docs/trace-worker.md).
 
-Delivery remains limited by upstream buffer/Redis retention, and database trace/rejection retention is not yet automated. Worker counters are process-local; query APIs, analytics/dashboard and full M7 remain unfinished. Verification separately exercises Redis transport and PostgreSQL storage rather than running a whole-system E2E flow.
+Delivery remains limited by upstream buffer/Redis retention, and database trace/rejection retention is not yet automated. Worker counters are process-local; the dashboard and full M7 remain unfinished. Initial query APIs are described below. Verification separately exercises Redis transport and PostgreSQL storage rather than running a whole-system E2E flow.
+
+## Trace search and initial analytics
+
+Authenticated administrators can search `GET /api/admin/traces`, inspect `/api/admin/traces/:requestId`, and read `/api/admin/observability/summary` and `/api/admin/observability/spend`. Search supports bounded UTC windows, team/status/provider-attempt filters and cursor pagination. Timelines order persisted request/attempt/budget metadata and explicitly identify truncation or a missing terminal. The API does not claim a complete history when upstream events may have been lost.
+
+Traffic/error/latency statistics count terminal request records once. Confirmed tokens and spending come independently from durable settlement rows, returned as exact decimal strings with a nanorupee unit. Team spend is paginated; unsettled/uncertain usage is excluded from confirmed spending. Storage failure returns a sanitized 503. No migration, dependency or inference behavior change is introduced. See [endpoint examples, pagination and metric definitions](docs/observability-api.md).

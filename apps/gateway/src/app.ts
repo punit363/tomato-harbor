@@ -1,5 +1,9 @@
 import express, { type Express } from "express";
-import type { BudgetStore, IdentityStore } from "@tomato/database";
+import type {
+  BudgetStore,
+  IdentityStore,
+  ObservabilityStore,
+} from "@tomato/database";
 import type { GatewayConfig } from "./config.js";
 import { requestContext } from "./middleware/request-context.middleware.js";
 import { createAuthenticationMiddleware } from "./middleware/authentication.middleware.js";
@@ -30,6 +34,8 @@ import { createPricingRouter } from "./routes/pricing.routes.js";
 import { createRequestTraceMiddleware } from "./tracing/request-trace.middleware.js";
 import { silentTraceSink, type TraceSink } from "./tracing/trace.events.js";
 
+import { createObservabilityRouter } from "./routes/observability.routes.js";
+
 export const buildApp = (
   config: GatewayConfig,
   store?: IdentityStore,
@@ -38,6 +44,7 @@ export const buildApp = (
   rateLimits: RateLimitStore = unavailableRateLimitStore,
   budgets?: BudgetStore,
   traces: TraceSink & { snapshot?: () => unknown } = silentTraceSink,
+  observations?: ObservabilityStore,
 ): Express => {
   const app = express();
 
@@ -83,6 +90,8 @@ export const buildApp = (
       .header("cache-control", "no-store")
       .json(traces.snapshot?.() ?? { configured: false });
   });
+
+  app.use("/api/admin", createObservabilityRouter(observations));
 
   app.use(notFound);
   app.use(createErrorHandler(config));
