@@ -11,6 +11,7 @@ import { RoutingError } from "./routing-error.js";
 export const resolveRouting = async (input: {
   teamId: string;
   route?: string;
+  evaluationProvider?: string;
   model: string;
   request: ChatRequest;
   providers: readonly LLMProvider[];
@@ -77,6 +78,19 @@ export const resolveRouting = async (input: {
           ? ("explicit_model" as const)
           : ("configured_priority" as const),
       };
+
+  if (input.evaluationProvider !== undefined) {
+    const pinned = ranked.providers.filter(
+      (provider) =>
+        provider.name === input.evaluationProvider &&
+        provider.model === input.model,
+    );
+
+    if (pinned.length !== 1)
+      throw new RoutingError("evaluation_model_unavailable", 400);
+
+    ranked.providers = pinned;
+  }
 
   return {
     ...ranked,

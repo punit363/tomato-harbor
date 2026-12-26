@@ -66,6 +66,10 @@ jobs:
         env:
           REDIS_COMPONENT_TEST_URL: redis://127.0.0.1:6379
         run: bun run --cwd apps/trace-worker test:redis
+      - name: Evaluation worker Redis component checks
+        env:
+          REDIS_COMPONENT_TEST_URL: redis://127.0.0.1:6379
+        run: bun run --cwd apps/eval-worker test:redis
       - name: Apply migrations twice
         if: hashFiles('packages/database/package.json') != ''
         run: |

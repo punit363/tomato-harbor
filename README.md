@@ -509,3 +509,7 @@ Cache TTL and semantic similarity can be configured through the existing admin A
 ## Prompt lifecycle
 
 [Prompt templates](docs/prompt-templates.md) provide team-scoped named instructions with strict literal variable substitution. [Immutable versions](docs/prompt-versions.md) add admin-authored numbered bodies and explicit render pins. [Production promotion and rollback](docs/prompt-production.md) move a revision-checked pointer without restarting the gateway, with persistent change history. Rendering is standalone; automatic chat binding and evaluations remain subsequent work.
+
+## Evaluation datasets and runs
+
+The [24-case refund dataset](docs/evaluation-dataset.md) provides versioned synthetic inputs and expected outcomes. [Asynchronous evaluation runs](docs/asynchronous-evaluations.md) pin prompt/model versions, queue durable jobs and execute through the gateway using `apps/eval-worker`. See that guide for APIs, setup, bounded spending, recovery and unknown-cost semantics. Accuracy scoring and measured two-model comparisons remain subsequent work.

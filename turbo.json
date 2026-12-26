@@ -33,7 +33,9 @@
         "REDIS_URL",
         "PRICING_CONFIG_JSON",
         "BUDGET_MODEL_LIMITS_JSON",
-        "GEMINI_EMBEDDING_MODEL"
+        "GEMINI_EMBEDDING_MODEL",
+        "EVAL_GATEWAY_ORIGIN",
+        "EVAL_CONCURRENCY"
       ]
     },
     "test": {

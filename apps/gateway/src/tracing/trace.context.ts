@@ -1,3 +1,7 @@
+import {
+  observeEvaluationAccounting,
+  type EvaluationAccounting,
+} from "../evaluations/evaluation-accounting.js";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { randomUUID } from "node:crypto";
 import { ProviderError } from "../providers/provider-error.js";
@@ -6,6 +10,7 @@ import type { RoutingTraceFields } from "../routing/response-attribution.js";
 import type { TraceEvent, TraceSink } from "./trace.events.js";
 
 export interface TraceContext {
+  evaluationAccounting?: EvaluationAccounting;
   cache?: Pick<
     TraceEvent,
     | "cacheExact"
@@ -48,6 +53,9 @@ export const emitTrace = (
   if (!context) return;
 
   try {
+    if (context.evaluationAccounting)
+      observeEvaluationAccounting(context.evaluationAccounting, fields);
+
     const identity = context.identity();
     const routing = context.routing?.();
     const intent = routing

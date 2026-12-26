@@ -17,7 +17,8 @@
     "db:migrate": "bun run --cwd packages/database db:migrate",
     "db:baseline": "bun run --cwd packages/database db:baseline",
     "db:check": "bun run --cwd packages/database db:check",
-    "dev:trace-worker": "bun --bun turbo run dev --filter=@tomato/trace-worker"
+    "dev:trace-worker": "bun --bun turbo run dev --filter=@tomato/trace-worker",
+    "dev:eval-worker": "bun --bun turbo run dev --filter=@tomato/eval-worker"
   },
   "devDependencies": {
     "prettier": "3.9.6",

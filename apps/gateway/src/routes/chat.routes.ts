@@ -1,3 +1,4 @@
+import { evaluationMode } from "../evaluations/evaluation-mode.middleware.js";
 import type { CacheSettingsStore } from "@tomato/database";
 import type { SemanticCacheDependencies } from "../cache/semantic-cache.types.js";
 import type { ExactCacheStore } from "../cache/exact-cache.types.js";
@@ -44,6 +45,7 @@ export const createChatRouter = (
   router.post(
     "/chat/completions",
     createRateLimitMiddleware(rateLimits),
+    evaluationMode,
     createChatCompletion(
       providers,
       enableEvaluationHooks,

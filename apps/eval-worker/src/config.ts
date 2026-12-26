@@ -1,0 +1,34 @@
+import { randomUUID } from "node:crypto";
+import { z } from "zod";
+
+const dependency = (protocols: string[]) =>
+  z.url().refine((raw) => {
+    const url = new URL(raw);
+    return protocols.includes(url.protocol) && !!url.hostname;
+  });
+const schema = z.object({
+  DATABASE_URL: dependency(["postgres:", "postgresql:"]),
+  REDIS_URL: dependency(["redis:", "rediss:"]),
+  EVAL_GATEWAY_ORIGIN: dependency(["http:", "https:"]).refine((raw) => {
+    const url = new URL(raw);
+    return (
+      !url.username &&
+      !url.password &&
+      !url.search &&
+      !url.hash &&
+      url.pathname === "/"
+    );
+  }),
+  EVAL_CONCURRENCY: z.coerce.number().int().min(1).max(2).default(1),
+});
+
+export const readEvaluationConfig = (
+  env: Record<string, string | undefined>,
+) => {
+  const parsed = schema.safeParse(env);
+
+  if (!parsed.success)
+    throw new Error("Evaluation worker configuration is invalid");
+
+  return { ...parsed.data, consumer: `eval-worker-${randomUUID()}` };
+};

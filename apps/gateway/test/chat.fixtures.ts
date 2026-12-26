@@ -9,6 +9,7 @@ import type {
 } from "openai/resources/chat/completions";
 import type { TraceSink } from "../src/tracing/trace.events.js";
 import type {
+  EvaluationApiStore,
   BudgetStore,
   IdentityStore,
   RoutingStore,
@@ -121,6 +122,7 @@ export const chatFixture = (
       throw new Error("Unused");
     },
   },
+  evaluations?: EvaluationApiStore,
 ) => {
   const key = generateKey();
   const unused = async (): Promise<never> => {
@@ -164,6 +166,9 @@ export const chatFixture = (
       cache,
       semantic,
       cacheSettings,
+      undefined,
+      undefined,
+      evaluations,
     ),
   );
 

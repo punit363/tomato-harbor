@@ -15,6 +15,7 @@ model Team {
   active Boolean @default(true)
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   keys ApiKey[]
+  evaluationRuns EvaluationRun[]
   budget TeamBudget?
   budgetAccounts BudgetAccount[]
   routingPolicy TeamRoutingPolicy?
@@ -23,6 +24,8 @@ model Team {
   @@map("teams")
 }
 model ApiKey {
+  createdEvaluationRuns EvaluationRun[] @relation("EvaluationCreator")
+  workerEvaluationRuns EvaluationRun[] @relation("EvaluationWorker")
   id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   teamId String @map("team_id") @db.Uuid
   digest String @unique(map: "api_keys_digest_unique") @db.Text
@@ -33,6 +36,7 @@ model ApiKey {
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   team Team @relation(fields: [teamId], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "api_keys_team_id_teams_id_fk")
   @@index([teamId], map: "api_keys_team_id_idx")
+  @@unique([teamId, id])
   @@map("api_keys")
 }
 
@@ -211,4 +215,53 @@ model PromptPromotion {
   target PromptVersion @relation(fields: [teamId, name, version], references: [teamId, name, version], onDelete: Restrict, onUpdate: NoAction)
   @@id([teamId, name, revision])
   @@map("prompt_promotions")
+}
+
+model EvaluationRun {
+  id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  teamId String @map("team_id") @db.Uuid
+  creatorKeyId String @map("creator_key_id") @db.Uuid
+  workerKeyId String? @map("worker_key_id") @db.Uuid
+  idempotencyKey String @map("idempotency_key") @db.Uuid
+  fingerprint String @db.Char(64)
+  definition Json @db.JsonB
+  status String @default("queued") @db.VarChar(32)
+  leaseToken String? @map("lease_token") @db.Uuid
+  leaseUntil DateTime? @map("lease_until") @db.Timestamptz(6)
+  notifiedAt DateTime? @map("notified_at") @db.Timestamptz(6)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  startedAt DateTime? @map("started_at") @db.Timestamptz(6)
+  finishedAt DateTime? @map("finished_at") @db.Timestamptz(6)
+  team Team @relation(fields: [teamId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  creatorKey ApiKey @relation("EvaluationCreator", fields: [teamId, creatorKeyId], references: [teamId, id], onDelete: Restrict, onUpdate: NoAction)
+  workerKey ApiKey? @relation("EvaluationWorker", fields: [teamId, workerKeyId], references: [teamId, id], onDelete: Restrict, onUpdate: NoAction)
+  results EvaluationCaseResult[]
+  @@unique([teamId, idempotencyKey])
+  @@unique([teamId, id])
+  @@index([status, leaseUntil, notifiedAt])
+  @@map("evaluation_runs")
+}
+
+model EvaluationCaseResult {
+  teamId String @map("team_id") @db.Uuid
+  runId String @map("run_id") @db.Uuid
+  caseIndex Int @map("case_index")
+  caseId String @map("case_id") @db.VarChar(64)
+  promptVersion Int @map("prompt_version")
+  provider String @db.VarChar(20)
+  model String @db.VarChar(256)
+  status String @default("pending") @db.VarChar(20)
+  prediction Json? @db.JsonB
+  usage Json? @db.JsonB
+  requestId String? @map("request_id") @db.Uuid
+  durationMs Int? @map("duration_ms")
+  costStatus String @default("unknown") @map("cost_status") @db.VarChar(20)
+  costNanorupees BigInt? @map("cost_nanorupees")
+  pricingVersion String? @map("pricing_version") @db.VarChar(128)
+  errorCode String? @map("error_code") @db.VarChar(40)
+  finishedAt DateTime? @map("finished_at") @db.Timestamptz(6)
+  run EvaluationRun @relation(fields: [teamId, runId], references: [teamId, id], onDelete: Restrict, onUpdate: NoAction)
+  @@id([teamId, runId, caseIndex])
+  @@index([runId, status, caseIndex])
+  @@map("evaluation_case_results")
 }

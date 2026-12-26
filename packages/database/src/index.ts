@@ -113,3 +113,11 @@ export type {
   StoredPromptProduction,
   PromptProductionOperations,
 } from "./prompts/prompt-production.store.js";
+
+export {
+  createEvaluationStore,
+  type EvaluationStore,
+  type EvaluationApiStore,
+  type EvaluationClaim,
+  type EvaluationWorkCase,
+} from "./evaluations/evaluation.store.js";
