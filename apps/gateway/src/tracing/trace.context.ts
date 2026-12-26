@@ -2,14 +2,16 @@ import { AsyncLocalStorage } from "node:async_hooks";
 import { randomUUID } from "node:crypto";
 import { ProviderError } from "../providers/provider-error.js";
 import { BudgetExecutionError } from "../budgets/execution/budget-execution-error.js";
+import type { RoutingTraceFields } from "../routing/response-attribution.js";
 import type { TraceEvent, TraceSink } from "./trace.events.js";
 
-interface TraceContext {
+export interface TraceContext {
   sink: TraceSink;
   requestId: string;
   identity: () => { teamId: string; keyId: string } | null;
   sequence: { value: number };
   attemptId?: string;
+  routing?: () => RoutingTraceFields;
 }
 
 export const traceContext = new AsyncLocalStorage<TraceContext>();
@@ -26,6 +28,14 @@ export const emitTrace = (
 
   try {
     const identity = context.identity();
+    const routing = context.routing?.();
+    const intent = routing
+      ? {
+          requestedModelHash: routing.requestedModelHash,
+          preferredProvider: routing.preferredProvider,
+          preferredModelHash: routing.preferredModelHash,
+        }
+      : {};
 
     context.sink.emit({
       schemaVersion: 1,
@@ -34,6 +44,8 @@ export const emitTrace = (
       occurredAt: new Date().toISOString(),
       ...(identity ? { teamId: identity.teamId, keyId: identity.keyId } : {}),
       ...(context.attemptId ? { attemptId: context.attemptId } : {}),
+      ...intent,
+      ...(fields.kind === "request" ? routing : {}),
       ...fields,
     });
   } catch {

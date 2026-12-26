@@ -46,11 +46,12 @@ export const writeSSE = async (
   }
 };
 
-const startSSE = (reply: Response) => {
+const startSSE = (reply: Response, beforeStart?: () => void) => {
   if (reply.headersSent) {
     return;
   }
 
+  beforeStart?.();
   reply.status(200);
   reply.set({
     "content-type": "text/event-stream; charset=utf-8",
@@ -64,6 +65,7 @@ export const streamChat = async (
   source: AsyncIterable<ChatCompletionChunk>,
   signal: AbortSignal,
   includeUsage: boolean,
+  beforeStart?: () => void,
 ): Promise<void> => {
   let received = false;
 
@@ -78,7 +80,7 @@ export const streamChat = async (
     const event = includeUsage ? chunk : { ...chunk, usage: null };
 
     // Delay SSE headers until there is an event to send to this client.
-    startSSE(reply);
+    startSSE(reply, beforeStart);
     await writeSSE(reply, event, signal);
   }
 
@@ -86,7 +88,7 @@ export const streamChat = async (
     throw new Error("Empty provider stream");
   }
 
-  startSSE(reply);
+  startSSE(reply, beforeStart);
   await writeSSE(reply, "[DONE]", signal);
   reply.end();
 };

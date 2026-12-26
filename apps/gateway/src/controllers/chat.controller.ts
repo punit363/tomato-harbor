@@ -1,3 +1,6 @@
+import { createResponseAttribution } from "../routing/response-attribution.js";
+import { selectProvider } from "../services/chat.service.js";
+import { traceContext } from "../tracing/trace.context.js";
 import { providerWithTrace } from "../tracing/trace.provider.js";
 import type { BudgetStore } from "@tomato/database";
 import type { PricingCatalog } from "../pricing/pricing-catalog.js";
@@ -51,6 +54,17 @@ export const createChatCompletion =
     }
 
     const { model, stream, stream_options, ...input } = parsed.data;
+    const attribution = createResponseAttribution(
+      model,
+      selectProvider(providers, model),
+    );
+    const context = traceContext.getStore();
+
+    if (context) context.routing = attribution.snapshot;
+
+    reply.once("finish", attribution.close);
+    reply.once("close", attribution.close);
+
     const chaosHeader = enableEvaluationHooks
       ? request.get("x-tomato-chaos")
       : undefined;
@@ -85,6 +99,7 @@ export const createChatCompletion =
         ),
       ),
       model,
+      attribution.observer,
     );
 
     if (!provider) {
@@ -119,11 +134,13 @@ export const createChatCompletion =
           timedProvider.stream(chat, controller.signal),
           controller.signal,
           stream_options?.include_usage === true,
+          () => attribution.commit(reply),
         );
       } else {
         const result = await timedProvider.complete(chat, controller.signal);
 
         if (!controller.signal.aborted) {
+          attribution.commit(reply);
           reply.json(result);
         }
       }

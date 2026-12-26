@@ -80,3 +80,51 @@ test("metadata identity fields cannot smuggle arbitrary contact strings", async 
   assert.equal(f.rejections[0]?.reason, "invalid_event");
   assert.doesNotMatch(JSON.stringify(f.rejections), /private@example/);
 });
+
+test("worker accepts extended attribution while retaining the strict metadata boundary", async () => {
+  const f = fixture();
+  const input = message();
+  const original = JSON.parse(input.fields[1]!);
+  const event = {
+    ...original,
+    requestedModelHash: "a".repeat(64),
+    preferredProvider: "openai",
+    preferredModelHash: "b".repeat(64),
+    provider: "gemini",
+    modelHash: "c".repeat(64),
+    responseModelHash: "d".repeat(64),
+    fallback: true,
+    fallbackAttempted: true,
+    routeAttempts: 2,
+  };
+
+  await persistTraceMessage(message(event), f.store, "stream");
+
+  assert.equal(f.records.size, 1);
+  assert.equal(f.rejections.length, 0);
+  assert.deepEqual(JSON.parse(f.records.get(event.eventId)!), event);
+});
+
+test("raw provider/model attribution and unbounded counters cannot enter persistence through the worker", async () => {
+  for (const invalid of [
+    { requestedModelHash: "private@example.com" },
+    { preferredProvider: "private@example.com" },
+    { responseModelHash: "private model" },
+    { fallback: "true" },
+    { routeAttempts: -1 },
+    { routeAttempts: 1.5 },
+  ]) {
+    const f = fixture();
+    const input = message();
+    const event = { ...JSON.parse(input.fields[1]!), ...invalid };
+
+    await persistTraceMessage(message(event), f.store, "stream");
+
+    assert.equal(f.records.size, 0);
+    assert.equal(f.rejections[0]?.reason, "invalid_event");
+    assert.doesNotMatch(
+      JSON.stringify(f.rejections),
+      /private@example|private model/,
+    );
+  }
+});

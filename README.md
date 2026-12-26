@@ -443,3 +443,9 @@ Delivery remains limited by upstream buffer/Redis retention, and database trace/
 Authenticated administrators can search `GET /api/admin/traces`, inspect `/api/admin/traces/:requestId`, and read `/api/admin/observability/summary` and `/api/admin/observability/spend`. Search supports bounded UTC windows, team/status/provider-attempt filters and cursor pagination. Timelines order persisted request/attempt/budget metadata and explicitly identify truncation or a missing terminal. The API does not claim a complete history when upstream events may have been lost.
 
 Traffic/error/latency statistics count terminal request records once. Confirmed tokens and spending come independently from durable settlement rows, returned as exact decimal strings with a nanorupee unit. Team spend is paginated; unsettled/uncertain usage is excluded from confirmed spending. Storage failure returns a sanitized 503. No migration, dependency or inference behavior change is introduced. See [endpoint examples, pagination and metric definitions](docs/observability-api.md).
+
+## Actual provider attribution
+
+Chat responses now expose additive `X-Tomato-Provider`, configured/reported model-hash, fallback and route-attempt headers. An OpenAI failure followed by Gemini output identifies Gemini, while retaining OpenAI as the original preference in sanitized traces. Ordinary JSON, streamed chunks, tool calls and provider-reported model fields remain unchanged. Mid-stream failures retain source attribution and an error outcome; requests with no committed provider output never invent a serving provider.
+
+Apply metadata-allowlist migration `0007_trace_attribution` and upgrade strict trace readers/consumers before deploying the new producer. See [header definitions, request flow, failure cases and rollout ordering](docs/provider-attribution.md). Existing budget accounting remains independent and unchanged.

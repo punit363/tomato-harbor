@@ -1,5 +1,5 @@
 import type { RequestHandler } from "express";
-import { emitTrace, traceContext } from "./trace.context.js";
+import { emitTrace, traceContext, type TraceContext } from "./trace.context.js";
 import type { TraceSink } from "./trace.events.js";
 
 export const createRequestTraceMiddleware =
@@ -15,7 +15,7 @@ export const createRequestTraceMiddleware =
     }
 
     const start = performance.now();
-    const context = {
+    const context: TraceContext = {
       sink,
       requestId: request.requestId,
       identity: () => request.identity,
