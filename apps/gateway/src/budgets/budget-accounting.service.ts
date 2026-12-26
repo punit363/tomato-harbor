@@ -7,7 +7,7 @@ import { quoteTokens } from "../pricing/quote.service.js";
 import type { PricingQuoteInput } from "../pricing/pricing.schemas.js";
 
 // Internal building block: callers must supply verified reservation upper bounds.
-// This service does not estimate input usage or run automatically on chat traffic.
+// The live provider wrapper supplies ceilings; this service never estimates usage.
 export const createBudgetAccounting = (
   store: BudgetStore,
   catalog: PricingCatalog,
