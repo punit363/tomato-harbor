@@ -1,3 +1,4 @@
+import type { ExactCacheStore } from "../cache/exact-cache.types.js";
 import type {
   BudgetStore,
   RoutingStore,
@@ -32,6 +33,7 @@ export const createChatRouter = (
   } = {},
   routing?: RoutingStore,
   topics?: TopicPolicyStore,
+  cache?: ExactCacheStore,
 ) => {
   const router = Router();
 
@@ -45,6 +47,7 @@ export const createChatRouter = (
       budget,
       routing,
       topics,
+      cache,
     ),
   );
 

@@ -1,3 +1,5 @@
+import { prepareExactCache } from "../cache/exact-cache.session.js";
+import type { ExactCacheStore } from "../cache/exact-cache.types.js";
 import { createOutputRepair } from "../guardrails/schema/repair-output.js";
 import { createChatExecution } from "../services/chat-execution.js";
 import {
@@ -45,6 +47,7 @@ export const createChatCompletion =
     } = {},
     routing?: RoutingStore,
     topics?: TopicPolicyStore,
+    cache?: ExactCacheStore,
   ): RequestHandler =>
   async (request, reply) => {
     const parsed = chatCompletionSchema.safeParse(request.body);
@@ -165,6 +168,26 @@ export const createChatCompletion =
       return;
     }
 
+    const cached = await prepareExactCache({
+      http: request,
+      reply,
+      model,
+      stream,
+      input,
+      providers: selection.providers,
+      attribution,
+      budget,
+      store: cache,
+      signal: cancellation.signal,
+    });
+
+    if (cancellation.signal.aborted || reply.destroyed) return;
+
+    if (cached.hit) {
+      reply.json(cached.hit);
+      return;
+    }
+
     const execution = createChatExecution(
       availableForRequest(selection.providers, failedProvider),
       model,
@@ -223,7 +246,10 @@ export const createChatCompletion =
 
         if (!cancellation.signal.aborted) {
           attribution.commit(reply);
-          reply.json(result);
+          await cached.save(result);
+
+          if (!cancellation.signal.aborted && !reply.destroyed)
+            reply.json(result);
         }
       }
     } catch (error) {
