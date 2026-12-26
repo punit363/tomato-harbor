@@ -15,6 +15,7 @@ const fixture = async () => {
   const claim = {
     id,
     teamId: randomUUID(),
+    remainingMs: 1_800_000,
     token,
     definition: {
       request: {
@@ -161,6 +162,29 @@ test("a lost lease aborts further work and does not falsely finish the run", asy
     ),
   );
 
+  assert.equal(f.finished(), 0);
+  assert.equal(f.abandoned(), 1);
+});
+
+test("deadline expiration while pacing fails the run instead of requeuing with more budget", async () => {
+  const f = await fixture();
+  const deadline = new AbortController();
+
+  await runEvaluation(
+    f.id,
+    f.store,
+    { origin: "https://gateway.example.test", concurrency: 1 },
+    new AbortController().signal,
+    async () => {
+      setTimeout(() => deadline.abort(), 20);
+
+      return f.result;
+    },
+    deadline.signal,
+  );
+
+  assert.deepEqual(f.failures, ["run_deadline"]);
+  assert.equal(f.records.length, 1);
   assert.equal(f.finished(), 0);
   assert.equal(f.abandoned(), 1);
 });

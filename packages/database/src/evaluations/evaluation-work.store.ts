@@ -72,7 +72,9 @@ export const createEvaluationWorkStore = (db: PrismaClient) => ({
       if (
         !run.team.active ||
         run.creatorKey.revokedAt ||
-        now.getTime() - run.createdAt.getTime() > 86_400_000
+        now.getTime() - run.createdAt.getTime() > 86_400_000 ||
+        (run.startedAt !== null &&
+          now.getTime() - run.startedAt.getTime() >= 1_800_000)
       ) {
         await tx.evaluationCaseResult.updateMany({
           where: { runId: id, status: "pending" },
@@ -80,7 +82,11 @@ export const createEvaluationWorkStore = (db: PrismaClient) => ({
             status: "failed",
             costStatus: "confirmed",
             costNanorupees: 0n,
-            errorCode: "team_unavailable",
+            errorCode:
+              run.startedAt !== null &&
+              now.getTime() - run.startedAt.getTime() >= 1_800_000
+                ? "run_deadline"
+                : "team_unavailable",
             finishedAt: now,
           },
         });
@@ -118,6 +124,13 @@ export const createEvaluationWorkStore = (db: PrismaClient) => ({
         teamId: run.teamId,
         token,
         definition: evaluationDefinitionSchema.parse(run.definition),
+        remainingMs: Math.max(
+          1,
+          1_800_000 -
+            (run.startedAt === null
+              ? 0
+              : now.getTime() - run.startedAt.getTime()),
+        ),
       };
     }),
 

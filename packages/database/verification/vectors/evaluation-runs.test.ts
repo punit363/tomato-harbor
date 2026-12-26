@@ -276,3 +276,103 @@ verify(
     assert.equal(await f.store.claim(id, evaluationKey()), undefined);
   },
 );
+
+verify(
+  "delegated keys share creator admission identity and immediately respect RPM, lease and revocation",
+  async (t) => {
+    const f = await evaluationFixture();
+
+    t.after(f.cleanup);
+
+    const id = await f.create();
+    const key = evaluationKey();
+    const creator = f.team.keys[0]!;
+    const identity = createIdentityStore(f.database.db);
+    const claim = (await f.store.claim(id, key))!;
+
+    await f.database.db.apiKey.update({
+      where: { id: creator.id },
+      data: { rpm: 1 },
+    });
+
+    assert.deepEqual(await identity.authenticate(key.digest), {
+      teamId: f.team.id,
+      keyId: creator.id,
+      rpm: 1,
+    });
+    assert.deepEqual(await identity.authenticate(creator.digest), {
+      teamId: f.team.id,
+      keyId: creator.id,
+      rpm: 1,
+    });
+
+    await f.database.db.apiKey.update({
+      where: { id: creator.id },
+      data: { rpm: 0 },
+    });
+
+    assert.equal((await identity.authenticate(key.digest))?.rpm, 0);
+
+    await f.database.db.apiKey.update({
+      where: { id: creator.id },
+      data: { rpm: null },
+    });
+
+    assert.equal((await identity.authenticate(key.digest))?.rpm, 30);
+
+    await f.database.db.evaluationRun.update({
+      where: { id },
+      data: { leaseUntil: new Date(0) },
+    });
+
+    assert.equal(await identity.authenticate(key.digest), undefined);
+    assert.ok(await identity.authenticate(creator.digest));
+
+    await f.database.db.evaluationRun.update({
+      where: { id },
+      data: { leaseUntil: new Date(Date.now() + 120000) },
+    });
+    await f.database.db.apiKey.update({
+      where: { id: creator.id },
+      data: { revokedAt: new Date() },
+    });
+
+    assert.equal(await identity.authenticate(key.digest), undefined);
+    assert.equal(await f.store.heartbeat(id, claim.token), false);
+  },
+);
+
+verify(
+  "reclaim cannot reset the durable processing deadline or extend delegated access",
+  async (t) => {
+    const f = await evaluationFixture();
+
+    t.after(f.cleanup);
+
+    const id = await f.create();
+    const key = evaluationKey();
+
+    assert.ok(await f.store.claim(id, key));
+
+    await f.database.db.evaluationRun.update({
+      where: { id },
+      data: {
+        startedAt: new Date(Date.now() - 1_800_001),
+        leaseUntil: new Date(0),
+        notifiedAt: null,
+      },
+    });
+
+    assert.equal(
+      await createIdentityStore(f.database.db).authenticate(key.digest),
+      undefined,
+    );
+    assert.equal(await f.store.claim(id, evaluationKey()), undefined);
+    assert.equal((await f.store.get(f.team.id, id))!.status, "failed");
+    assert.ok(
+      (await f.store.results(f.team.id, id))!.items.every(
+        (item) => item.errorCode === "run_deadline",
+      ),
+    );
+  },
+);

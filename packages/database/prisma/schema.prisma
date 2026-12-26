@@ -237,6 +237,7 @@ model EvaluationRun {
   workerKey ApiKey? @relation("EvaluationWorker", fields: [teamId, workerKeyId], references: [teamId, id], onDelete: Restrict, onUpdate: NoAction)
   results EvaluationCaseResult[]
   @@unique([teamId, idempotencyKey])
+  @@unique([teamId, workerKeyId])
   @@unique([teamId, id])
   @@index([status, leaseUntil, notifiedAt])
   @@map("evaluation_runs")

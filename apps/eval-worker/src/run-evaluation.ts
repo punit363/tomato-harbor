@@ -15,6 +15,7 @@ export const runEvaluation = async (
   config: { origin: string; concurrency: number },
   signal: AbortSignal,
   execute = executeEvaluationCase,
+  deadlineOverride?: AbortSignal,
 ) => {
   const access = createEvaluationAccess();
   const run = await store.claim(id, access.material);
@@ -22,7 +23,7 @@ export const runEvaluation = async (
   if (!run) return;
 
   const lost = new AbortController();
-  const deadline = AbortSignal.timeout(1_800_000);
+  const deadline = deadlineOverride ?? AbortSignal.timeout(run.remainingMs);
   const stop = AbortSignal.any([signal, lost.signal, deadline]);
   let renewing = false;
   let nextStart = 0;
@@ -111,18 +112,17 @@ export const runEvaluation = async (
       ),
     );
 
-    if (
-      signal.aborted ||
-      lost.signal.aborted ||
-      lanes.some((lane) => lane.status === "rejected" && !deadline.aborted)
-    )
-      throw new Error("Evaluation interrupted");
+    if (signal.aborted) throw new Error("Evaluation interrupted");
 
+    // Deadline-triggered sleep/fetch rejection must terminate the durable run, not requeue it.
     if (deadline.aborted) {
       await store.fail(id, run.token, "run_deadline");
 
       return;
     }
+
+    if (lost.signal.aborted || lanes.some((lane) => lane.status === "rejected"))
+      throw new Error("Evaluation interrupted");
 
     if (!(await store.finish(id, run.token)))
       throw new Error("Evaluation is incomplete");

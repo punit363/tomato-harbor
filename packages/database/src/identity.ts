@@ -29,15 +29,26 @@ type Database = ReturnType<typeof createDatabase>["db"];
 export const createIdentityStore = (db: Database): IdentityStore => {
   return {
     authenticate: async (digest) => {
-      const key = await db.apiKey.findFirst({
-        where: { digest, revokedAt: null, team: { active: true } },
-        select: { id: true, teamId: true, rpm: true },
-      });
+      // Delegated evaluation credentials share their creator's RPM identity and expire with the lease.
+      const rows = await db.$queryRaw<Identity[]>`
+        SELECT k.team_id AS "teamId",
+          CASE WHEN r.id IS NULL THEN k.id ELSE r.creator_key_id END AS "keyId",
+          CASE WHEN r.id IS NULL THEN k.rpm ELSE LEAST(30, k.rpm, c.rpm) END AS rpm
+        FROM api_keys k
+        JOIN teams t ON t.id = k.team_id
+        LEFT JOIN evaluation_runs r ON r.team_id = k.team_id AND r.worker_key_id = k.id
+        LEFT JOIN api_keys c ON c.team_id = r.team_id AND c.id = r.creator_key_id
+        WHERE k.digest = ${digest} AND k.revoked_at IS NULL AND t.active
+          AND (r.id IS NULL OR (
+            r.status = 'running' AND r.lease_until > clock_timestamp()
+            AND r.started_at > clock_timestamp() - interval '30 minutes'
+            AND c.id IS NOT NULL AND c.revoked_at IS NULL
+          ))
+        LIMIT 1`;
 
-      return key
-        ? { keyId: key.id, teamId: key.teamId, rpm: key.rpm }
-        : undefined;
+      return rows[0];
     },
+
     createTeam: async (name, key) => {
       const team = await db.team.create({
         data: { name, keys: { create: key } },
