@@ -4,6 +4,7 @@ import {
   createDatabase,
   createIdentityStore,
   createObservabilityStore,
+  createRoutingStore,
 } from "@tomato/database";
 import { buildApp } from "./app.js";
 import { readConfig } from "./config.js";
@@ -43,6 +44,7 @@ const main = async () => {
     database ? createBudgetStore(database.db) : undefined,
     traces,
     database ? createObservabilityStore(database.db) : undefined,
+    database ? createRoutingStore(database.db) : undefined,
   );
   const server = createServer({ requestTimeout: 30_000 }, app);
   let closing = false;

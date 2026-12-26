@@ -3,7 +3,11 @@ import type {
   ChatCompletionChunk,
 } from "openai/resources/chat/completions";
 import type { TraceSink } from "../src/tracing/trace.events.js";
-import type { BudgetStore, IdentityStore } from "@tomato/database";
+import type {
+  BudgetStore,
+  IdentityStore,
+  RoutingStore,
+} from "@tomato/database";
 import type { LLMProvider } from "../src/providers/provider.types.js";
 import { generateKey } from "../src/services/api-keys.service.js";
 import type { RateLimitStore } from "../src/rate-limits/rate-limit.types.js";
@@ -84,6 +88,18 @@ export const chatFixture = (
     typeof syntheticBudgetConfig
   > | null = syntheticBudgetConfig(providers),
   traces?: TraceSink,
+  routing: RoutingStore = {
+    get: async (teamId) => ({
+      teamId,
+      revision: 0,
+      config: null,
+      updatedAt: null,
+    }),
+    configure: async () => {
+      throw new Error("Not used");
+    },
+    latencies: async () => [],
+  },
 ) => {
   const key = generateKey();
   const unused = async (): Promise<never> => {
@@ -121,6 +137,8 @@ export const chatFixture = (
       rateLimits,
       budgets ?? undefined,
       traces,
+      undefined,
+      routing,
     ),
   );
 

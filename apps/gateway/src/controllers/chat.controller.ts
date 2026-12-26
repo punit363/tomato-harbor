@@ -1,8 +1,10 @@
+import { watchClientCancellation } from "../utils/client-cancellation.js";
 import { createResponseAttribution } from "../routing/response-attribution.js";
-import { selectProvider } from "../services/chat.service.js";
+import { resolveRouting } from "../routing/resolve-routing.js";
+import { RoutingError } from "../routing/routing-error.js";
 import { traceContext } from "../tracing/trace.context.js";
 import { providerWithTrace } from "../tracing/trace.provider.js";
-import type { BudgetStore } from "@tomato/database";
+import type { BudgetStore, RoutingStore } from "@tomato/database";
 import type { PricingCatalog } from "../pricing/pricing-catalog.js";
 import type { ModelLimits } from "../budgets/execution/model-limits.js";
 import { providerWithBudget } from "../budgets/execution/budget.provider.js";
@@ -37,6 +39,7 @@ export const createChatCompletion =
       catalog?: PricingCatalog;
       limits?: ModelLimits;
     } = {},
+    routing?: RoutingStore,
   ): RequestHandler =>
   async (request, reply) => {
     const parsed = chatCompletionSchema.safeParse(request.body);
@@ -54,9 +57,56 @@ export const createChatCompletion =
     }
 
     const { model, stream, stream_options, ...input } = parsed.data;
+    const cancellation = watchClientCancellation(request, reply);
+
+    if (cancellation.signal.aborted) return;
+
+    let selection: Awaited<ReturnType<typeof resolveRouting>>;
+
+    try {
+      selection = await resolveRouting({
+        teamId: request.identity!.teamId,
+        model,
+        request: input,
+        providers,
+        route: request.get("x-tomato-route"),
+        store: routing,
+        catalog: budget.catalog,
+        limits: budget.limits,
+        signal: cancellation.signal,
+      });
+    } catch (error) {
+      if (cancellation.signal.aborted || reply.destroyed) return;
+
+      const failure =
+        error instanceof RoutingError
+          ? {
+              status: error.status,
+              body: {
+                error: {
+                  message: "Routing policy could not select a provider.",
+                  type:
+                    error.status === 400
+                      ? "invalid_request_error"
+                      : "server_error",
+                  code: error.code,
+                  param: null,
+                },
+              },
+            }
+          : chatError(error);
+
+      reply.status(failure.status).json(failure.body);
+
+      return;
+    }
+
+    if (cancellation.signal.aborted || reply.destroyed) return;
+
     const attribution = createResponseAttribution(
       model,
-      selectProvider(providers, model),
+      selection.providers[0],
+      selection.metadata,
     );
     const context = traceContext.getStore();
 
@@ -83,20 +133,21 @@ export const createChatCompletion =
     }
 
     const provider = providerWithFallback(
-      availableForRequest(providers, failedProvider).map((candidate) =>
-        providerWithCircuit(
-          providerWithTrace(
-            providerWithBudget(
-              providerWithTimeouts(candidate, attemptTimeouts),
-              {
-                ...budget,
-                teamId: request.identity!.teamId,
-                requestId: request.requestId,
-              },
+      availableForRequest(selection.providers, failedProvider).map(
+        (candidate) =>
+          providerWithCircuit(
+            providerWithTrace(
+              providerWithBudget(
+                providerWithTimeouts(candidate, attemptTimeouts),
+                {
+                  ...budget,
+                  teamId: request.identity!.teamId,
+                  requestId: request.requestId,
+                },
+              ),
             ),
+            circuits,
           ),
-          circuits,
-        ),
       ),
       model,
       attribution.observer,
@@ -119,27 +170,21 @@ export const createChatCompletion =
     }
 
     const timedProvider = providerWithTimeouts(provider, establishmentTimeouts);
-    const controller = new AbortController();
-    const disconnected = () => controller.abort();
     const chat: ChatRequest = input;
-
-    reply.once("close", disconnected);
-    reply.once("error", disconnected);
-    request.once("aborted", disconnected);
 
     try {
       if (stream) {
         await streamChat(
           reply,
-          timedProvider.stream(chat, controller.signal),
-          controller.signal,
+          timedProvider.stream(chat, cancellation.signal),
+          cancellation.signal,
           stream_options?.include_usage === true,
           () => attribution.commit(reply),
         );
       } else {
-        const result = await timedProvider.complete(chat, controller.signal);
+        const result = await timedProvider.complete(chat, cancellation.signal);
 
-        if (!controller.signal.aborted) {
+        if (!cancellation.signal.aborted) {
           attribution.commit(reply);
           reply.json(result);
         }
@@ -147,14 +192,14 @@ export const createChatCompletion =
     } catch (error) {
       reply.locals.traceFailed = true;
 
-      if (controller.signal.aborted || reply.destroyed) {
+      if (cancellation.signal.aborted || reply.destroyed) {
         return;
       }
 
       const failure = chatError(error);
 
       if (reply.headersSent) {
-        await writeSSE(reply, failure.body, controller.signal).catch(
+        await writeSSE(reply, failure.body, cancellation.signal).catch(
           () => undefined,
         );
         reply.end();
@@ -167,9 +212,6 @@ export const createChatCompletion =
 
       reply.status(failure.status).json(failure.body);
     } finally {
-      controller.abort();
-      reply.off("close", disconnected);
-      reply.off("error", disconnected);
-      request.off("aborted", disconnected);
+      cancellation.dispose();
     }
   };

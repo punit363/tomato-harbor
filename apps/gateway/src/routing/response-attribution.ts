@@ -19,6 +19,10 @@ export type RoutingTraceFields = Pick<
   | "fallback"
   | "fallbackAttempted"
   | "routeAttempts"
+  | "routingStrategy"
+  | "routingRevision"
+  | "routingBasis"
+  | "routeHash"
 >;
 
 const hashModel = (model: string) =>
@@ -27,9 +31,14 @@ const hashModel = (model: string) =>
 export const createResponseAttribution = (
   requestedModel: string,
   preferred?: ProviderIdentity,
+  policy?: Pick<
+    RoutingTraceFields,
+    "routingStrategy" | "routingRevision" | "routingBasis" | "routeHash"
+  >,
 ) => {
   const intent = {
     requestedModelHash: hashModel(requestedModel),
+    ...policy,
     ...(preferred
       ? {
           preferredProvider: preferred.name,
@@ -88,6 +97,13 @@ export const createResponseAttribution = (
 
     reply.set({
       "x-tomato-provider": serving.name,
+      ...(policy
+        ? {
+            "x-tomato-routing-strategy": policy.routingStrategy!,
+            "x-tomato-routing-revision": String(policy.routingRevision),
+            "x-tomato-routing-basis": policy.routingBasis!,
+          }
+        : {}),
       "x-tomato-model-hash": hashModel(serving.model),
       ...(serving.responseModelHash
         ? { "x-tomato-response-model-hash": serving.responseModelHash }

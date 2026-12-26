@@ -3,6 +3,7 @@ import type {
   BudgetStore,
   IdentityStore,
   ObservabilityStore,
+  RoutingStore,
 } from "@tomato/database";
 import type { GatewayConfig } from "./config.js";
 import { requestContext } from "./middleware/request-context.middleware.js";
@@ -45,6 +46,7 @@ export const buildApp = (
   budgets?: BudgetStore,
   traces: TraceSink & { snapshot?: () => unknown } = silentTraceSink,
   observations?: ObservabilityStore,
+  routing?: RoutingStore,
 ): Express => {
   const app = express();
 
@@ -68,7 +70,10 @@ export const buildApp = (
     "/api/admin/pricing",
     createPricingRouter(config.PRICING_CONFIG_JSON),
   );
-  app.use("/api/admin/teams", createTeamsRouter(store, budgets));
+  app.use(
+    "/api/admin/teams",
+    createTeamsRouter(store, budgets, providers, routing),
+  );
   app.use("/v1", createIdentityRouter());
   app.use(
     "/v1",
@@ -82,6 +87,7 @@ export const buildApp = (
         catalog: config.PRICING_CONFIG_JSON,
         limits: config.BUDGET_MODEL_LIMITS_JSON,
       },
+      routing,
     ),
   );
 

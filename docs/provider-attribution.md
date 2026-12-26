@@ -14,7 +14,7 @@ Standard completions and SSE responses expose these additive HTTP headers when a
 | `X-Tomato-Fallback`            | `true` if the serving provider differs from the original preferred provider; otherwise `false`                                    |
 | `X-Tomato-Route-Attempts`      | Number of candidate executions entered by routing, including circuit/admission checks; excludes retries within the same candidate |
 
-The original preference is resolved from the configured provider list and requested model before chaos exclusion or circuit checks. Explicit supported models prefer their configured provider. `auto` and unknown models retain the existing default-provider selection. This change does not implement cheapest/fastest/quality policies or change provider order.
+The original preference is resolved from the authenticated team’s eligible policy candidates and requested model before chaos exclusion or circuit checks. Explicit supported models prefer their configured provider. `auto` and unknown models retain the existing default-provider selection. Team defaults, route overrides and ranking are described in [team routing](team-routing.md).
 
 The normal OpenAI `model` field remains exactly as returned by the provider, including aliases or versioned names that differ from the configured target. The selected target hash and reported-model hash deliberately describe different values. No completion fields, tool-call payloads, SSE event types or `[DONE]` behavior are rewritten. Custom headers contain fixed provider names, hashes, booleans and counts, not raw requested/configured model strings. Hashes are identifiers, not encryption or a guarantee that guessable model names are secret.
 

@@ -23,3 +23,12 @@ export interface ApiErrorResponse {
 }
 
 export { traceEventSchema, type TraceEvent } from "./trace-events.js";
+
+export {
+  routeNameSchema,
+  routingStrategySchema,
+  routingPolicySchema,
+  routingConfigurationSchema,
+  type RoutingPolicy,
+  type RoutingConfiguration,
+} from "./routing-policies.js";
