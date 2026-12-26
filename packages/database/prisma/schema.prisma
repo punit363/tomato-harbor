@@ -17,6 +17,7 @@ model Team {
   budgetAccounts BudgetAccount[]
   routingPolicy TeamRoutingPolicy?
   topicPolicy TeamTopicPolicy?
+  embeddingCandidates EmbeddingCandidate[]
   @@map("teams")
 }
 model ApiKey {
@@ -123,4 +124,15 @@ model TeamTopicPolicy {
   updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
   team Team @relation(fields: [teamId], references: [id], onDelete: Restrict, onUpdate: NoAction)
   @@map("team_topic_policies")
+}
+
+model EmbeddingCandidate {
+  teamId String @map("team_id") @db.Uuid
+  profileId String @map("profile_id") @db.VarChar(100)
+  candidateId String @map("candidate_id") @db.Uuid
+  embedding Unsupported("vector(768)")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  team Team @relation(fields: [teamId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  @@id([teamId, profileId, candidateId])
+  @@map("embedding_candidates")
 }
