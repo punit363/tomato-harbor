@@ -1,3 +1,4 @@
+import { SchemaValidationError } from "../guardrails/schema/schema-error.js";
 import { TopicGuardError } from "../guardrails/topics/topic-error.js";
 import { PiiRedactionError } from "../guardrails/pii/pii.types.js";
 import type { ApiErrorResponse } from "@tomato/contracts";
@@ -11,6 +12,20 @@ export const chatError = (
   body: ApiErrorResponse;
   retryAfter?: string;
 } => {
+  if (error instanceof SchemaValidationError) {
+    return {
+      status: error.status,
+      body: {
+        error: {
+          message: "Structured output could not be validated.",
+          type: error.status === 400 ? "invalid_request_error" : "server_error",
+          code: error.code,
+          param: null,
+        },
+      },
+    };
+  }
+
   if (error instanceof TopicGuardError) {
     return {
       status: error.status,

@@ -122,7 +122,7 @@ Adapter behavior:
 - SDK retries are disabled. Gateway retry/fallback services own attempt counts; global deadlines remain pending. HTTP 408, 429, 5xx, connection failures and timeouts are classified as retryable; cancellation and other rejected requests are not.
 - The default SDK request timeout is ten seconds, overridable through the factory's `timeoutMs`. A caller can supply an AbortSignal. A separate active-stream idle timeout and gateway-wide deadline will be added with resilience.
 - Streaming requests enable `include_usage`, yield text/tool deltas and final usage chunks unchanged, and abort upstream when the consumer stops. They do not generate HTTP SSE frames or execute tools; those are consumers' responsibilities. Asynchronous generator syntax is used because arrow functions cannot yield.
-- JSON Schema options are forwarded. Local output validation and repair are not implemented in this adapter.
+- JSON Schema options are forwarded by the adapter. The gateway validates output locally; automatic repair remains separate work.
 
 The `openai*.test.ts` component tests exercise the real SDK with an injected fake fetch. No external network, provider credits or real credentials are used. Passing these tests does not prove model availability or live provider behavior. Live API verification remains pending permission. The optional factory `fetch` parameter exists for test transport injection; it is not exposed through request input or environment configuration.
 
@@ -467,3 +467,9 @@ Terminal traces store version/status/category counts only, never matched values 
 Administrators can GET/PUT `/api/admin/teams/:teamId/guardrails/topics` to manage bounded literal phrases with optimistic revisions. Live chat reads its authenticated team's policy before PII redaction, routing or budget reservation. Normalized English/Hindi phrase matches return a fixed 403 `topic_blocked` without provider execution; storage failure returns 503 instead of bypassing restrictions. Empty policies allow requests to continue through other controls.
 
 Only policy version/revision/outcome is added to terminal traces. Apply migrations `0011_team_topics` and `0012_topic_invariants`, upgrading strict trace consumers before the new producer. See [API examples, matching scope, failure behavior and rollout](docs/blocked-topics.md). This is literal phrase enforcement with explicit false-positive/evasion limits; output-schema validation and repair remain separate.
+
+## JSON Schema output validation
+
+The gateway now enforces `response_format.json_schema` locally with Ajv after input guards. Invalid schemas fail before provider admission; invalid/incomplete generated answers are withheld while provider usage remains accounted for. Schema-constrained SSE is buffered until valid, then replayed through the existing SSE writer. Ordinary chat/streaming is unchanged.
+
+See [supported schema profile, worker/buffer bounds, errors, accounting and rollout](docs/output-schema-validation.md). Apply `0013_schema_trace_metadata` and upgrade strict trace readers before the producer. Task 3.13 does not include the following automatic repair-retry task.

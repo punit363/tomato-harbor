@@ -12,6 +12,7 @@ export interface TraceContext {
   sequence: { value: number };
   attemptId?: string;
   routing?: () => RoutingTraceFields;
+  schema?: Pick<TraceEvent, "schemaValidatorVersion" | "schemaValidation">;
   topics?: Pick<
     TraceEvent,
     "topicsVersion" | "topicsRevision" | "topicsStatus"
@@ -55,7 +56,7 @@ export const emitTrace = (
       ...(context.attemptId ? { attemptId: context.attemptId } : {}),
       ...intent,
       ...(fields.kind === "request"
-        ? { ...routing, ...context.pii, ...context.topics }
+        ? { ...routing, ...context.pii, ...context.topics, ...context.schema }
         : {}),
       ...fields,
     });

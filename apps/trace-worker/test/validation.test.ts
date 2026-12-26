@@ -209,3 +209,36 @@ test("topic traces admit only bounded revisions and finite outcomes, never match
     assert.doesNotMatch(JSON.stringify(rejected.rejections), /private phrase/);
   }
 });
+
+test("schema validation observations admit only finite outcomes and validator versions", async () => {
+  const input = JSON.parse(message().fields[1]!);
+  const event = {
+    ...input,
+    schemaValidatorVersion: "ajv8-draft7-v1",
+    schemaValidation: "valid",
+  };
+  const f = fixture();
+
+  await persistTraceMessage(message(event), f.store, "stream");
+
+  assert.deepEqual(JSON.parse(f.records.get(event.eventId)!), event);
+
+  for (const invalid of [
+    { schemaValidation: "private-output" },
+    { schemaValidation: null },
+    { schemaValidatorVersion: "private-output" },
+    { schemaErrors: ["private-output"] },
+  ]) {
+    const rejected = fixture();
+
+    await persistTraceMessage(
+      message({ ...event, ...invalid }),
+      rejected.store,
+      "stream",
+    );
+
+    assert.equal(rejected.records.size, 0);
+    assert.equal(rejected.rejections[0]?.reason, "invalid_event");
+    assert.doesNotMatch(JSON.stringify(rejected.rejections), /private-output/);
+  }
+});

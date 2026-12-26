@@ -111,7 +111,15 @@ test("tool metadata and structured-output options reach the provider unchanged",
         assert.equal(_model, "auto");
         assert.deepEqual(input, { ...expected, max_completion_tokens: 2048 });
 
-        return completion;
+        return {
+          ...completion,
+          choices: [
+            {
+              ...completion.choices[0]!,
+              message: { ...completion.choices[0]!.message, content: "{}" },
+            },
+          ],
+        };
       },
     }),
   ]);
