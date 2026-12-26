@@ -32,6 +32,9 @@ export const fixture = async () => {
       await database.db.embeddingCandidate.deleteMany({
         where: { teamId: ids },
       });
+      await database.db.teamCacheSettings.deleteMany({
+        where: { teamId: ids },
+      });
       await database.db.team.deleteMany({ where: { id: ids } });
     } finally {
       await database.close();

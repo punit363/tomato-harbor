@@ -8,6 +8,7 @@ datasource db {
   provider = "postgresql"
 }
 model Team {
+  cacheSettings TeamCacheSettings?
   id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   name String @db.Text
   active Boolean @default(true)
@@ -153,4 +154,13 @@ model SemanticCacheEntry {
   @@index([teamId, profileId, contextHash, intent, expiresAt], map: "semantic_cache_scope_expiry_idx")
   @@index([expiresAt])
   @@map("semantic_cache_entries")
+}
+
+model TeamCacheSettings {
+  teamId String @id @map("team_id") @db.Uuid
+  revision Int
+  config Json @db.JsonB
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  team Team @relation(fields: [teamId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  @@map("team_cache_settings")
 }

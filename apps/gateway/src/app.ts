@@ -1,3 +1,4 @@
+import type { CacheSettingsStore } from "@tomato/database";
 import type { SemanticCacheDependencies } from "./cache/semantic-cache.types.js";
 import type { ExactCacheStore } from "./cache/exact-cache.types.js";
 import express, { type Express } from "express";
@@ -53,6 +54,7 @@ export const buildApp = (
   topics?: TopicPolicyStore,
   cache?: ExactCacheStore,
   semantic?: SemanticCacheDependencies,
+  cacheSettings?: CacheSettingsStore,
 ): Express => {
   const app = express();
 
@@ -78,7 +80,14 @@ export const buildApp = (
   );
   app.use(
     "/api/admin/teams",
-    createTeamsRouter(store, budgets, providers, routing, topics),
+    createTeamsRouter(
+      store,
+      budgets,
+      providers,
+      routing,
+      topics,
+      cacheSettings,
+    ),
   );
   app.use("/v1", createIdentityRouter());
   app.use(
@@ -97,6 +106,7 @@ export const buildApp = (
       topics,
       cache,
       semantic,
+      cacheSettings,
     ),
   );
 

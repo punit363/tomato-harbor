@@ -12,4 +12,6 @@ export interface SemanticCacheIdentity {
   contextHash: string;
   intent: FaqIntent;
   text: string;
+  ttlSeconds?: number;
+  minSimilarity?: number;
 }

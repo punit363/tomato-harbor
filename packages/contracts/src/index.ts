@@ -61,3 +61,12 @@ export {
   type SemanticCacheEntry,
   type SemanticCacheMatch,
 } from "./semantic-cache.js";
+
+export {
+  cacheTtlSchema,
+  cacheSettingsSchema,
+  cacheSettingsViewSchema,
+  defaultCacheSettings,
+  type CacheSettings,
+  type CacheSettingsView,
+} from "./cache-settings.js";

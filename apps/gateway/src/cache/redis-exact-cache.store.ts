@@ -1,3 +1,4 @@
+import { cacheTtlSchema } from "@tomato/contracts";
 import { z } from "zod";
 import type { RedisCommands } from "../redis/redis.types.js";
 import {
@@ -21,7 +22,9 @@ const envelope = z.strictObject({
 export const createRedisExactCache = (
   redis: RedisCommands,
 ): ExactCacheStore => ({
-  get: async (key) => {
+  get: async (key, ttlSeconds = EXACT_CACHE_TTL_SECONDS) => {
+    if (!cacheTtlSchema.safeParse(ttlSeconds).success) return null;
+
     if (!keySchema.safeParse(key).success) return null;
 
     const raw = await redis.send("GETRANGE", [
@@ -44,7 +47,7 @@ export const createRedisExactCache = (
         !value.success ||
         value.data.key !== key ||
         value.data.expiresAt <= now ||
-        value.data.expiresAt > now + EXACT_CACHE_TTL_SECONDS * 1000
+        value.data.expiresAt > now + ttlSeconds * 1000
       )
         return null;
 
@@ -54,11 +57,13 @@ export const createRedisExactCache = (
     }
   },
 
-  put: async (key, value) => {
+  put: async (key, value, ttlSeconds = EXACT_CACHE_TTL_SECONDS) => {
+    if (!cacheTtlSchema.safeParse(ttlSeconds).success) return;
+
     const parsed = envelope.safeParse({
       version: 1,
       key,
-      expiresAt: Date.now() + EXACT_CACHE_TTL_SECONDS * 1000,
+      expiresAt: Date.now() + ttlSeconds * 1000,
       ...value,
     });
 
@@ -68,11 +73,6 @@ export const createRedisExactCache = (
 
     if (Buffer.byteLength(serialized) > EXACT_CACHE_MAX_BYTES) return;
 
-    await redis.send("SET", [
-      key,
-      serialized,
-      "EX",
-      String(EXACT_CACHE_TTL_SECONDS),
-    ]);
+    await redis.send("SET", [key, serialized, "EX", String(ttlSeconds)]);
   },
 });

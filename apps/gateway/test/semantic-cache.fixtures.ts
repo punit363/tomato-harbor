@@ -41,12 +41,12 @@ export const fakeSemantic = () => {
     put: async (input) => {
       writes.push(structuredClone(input));
 
-      const { vector, ...fields } = input;
+      const { vector, ttlSeconds = 3600, ...fields } = input;
       const createdAt = new Date();
       const row = {
         ...fields,
         createdAt,
-        expiresAt: new Date(createdAt.getTime() + 3600000),
+        expiresAt: new Date(createdAt.getTime() + ttlSeconds * 1000),
       };
 
       rows.set(input.candidateId, { ...row, vector: [...vector] });

@@ -10,6 +10,7 @@ import {
   createRoutingStore,
   createTopicPolicyStore,
   createSemanticCacheStore,
+  createCacheSettingsStore,
 } from "@tomato/database";
 import { buildApp } from "./app.js";
 import { readConfig } from "./config.js";
@@ -70,6 +71,7 @@ const main = async () => {
     database ? createTopicPolicyStore(database.db) : undefined,
     cacheRedis ? createRedisExactCache(cacheRedis) : undefined,
     semantic,
+    database ? createCacheSettingsStore(database.db) : undefined,
   );
   const server = createServer({ requestTimeout: 30_000 }, app);
   let closing = false;

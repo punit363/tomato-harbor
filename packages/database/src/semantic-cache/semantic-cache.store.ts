@@ -30,7 +30,7 @@ export const createSemanticCacheStore = (
         INSERT INTO public.semantic_cache_entries
           (team_id, profile_id, candidate_id, context_hash, intent, model, content, expires_at)
         VALUES (${value.teamId}::uuid, ${value.profileId}, ${value.candidateId}::uuid,
-          ${value.contextHash}, ${value.intent}, ${value.model}, ${value.content}, CURRENT_TIMESTAMP + INTERVAL '1 hour')
+          ${value.contextHash}, ${value.intent}, ${value.model}, ${value.content}, CURRENT_TIMESTAMP + (${value.ttlSeconds} * INTERVAL '1 second'))
         ON CONFLICT (team_id, profile_id, candidate_id) DO NOTHING`;
 
       const row = await tx.semanticCacheEntry.findUniqueOrThrow({
@@ -47,7 +47,9 @@ export const createSemanticCacheStore = (
         row.contextHash !== value.contextHash ||
         row.intent !== value.intent ||
         row.model !== value.model ||
-        row.content !== value.content
+        row.content !== value.content ||
+        row.expiresAt.getTime() - row.createdAt.getTime() !==
+          value.ttlSeconds * 1000
       )
         throw new VectorStoreError("vector_candidate_conflict");
 

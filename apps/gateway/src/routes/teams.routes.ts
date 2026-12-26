@@ -1,3 +1,5 @@
+import { createCacheSettingsRouter } from "./cache-settings.routes.js";
+import type { CacheSettingsStore } from "@tomato/database";
 import { createTopicPoliciesRouter } from "./topic-policies.routes.js";
 import type { LLMProvider } from "../providers/provider.types.js";
 import { createRoutingPoliciesRouter } from "./routing-policies.routes.js";
@@ -19,8 +21,11 @@ export const createTeamsRouter = (
   providers: readonly LLMProvider[] = [],
   routing?: RoutingStore,
   topics?: TopicPolicyStore,
+  cacheSettings?: CacheSettingsStore,
 ) => {
   const router = Router();
+
+  router.use("/:teamId/cache", createCacheSettingsRouter(cacheSettings));
 
   router.use("/:teamId/guardrails/topics", createTopicPoliciesRouter(topics));
 

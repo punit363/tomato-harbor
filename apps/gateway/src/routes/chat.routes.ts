@@ -1,3 +1,4 @@
+import type { CacheSettingsStore } from "@tomato/database";
 import type { SemanticCacheDependencies } from "../cache/semantic-cache.types.js";
 import type { ExactCacheStore } from "../cache/exact-cache.types.js";
 import type {
@@ -36,6 +37,7 @@ export const createChatRouter = (
   topics?: TopicPolicyStore,
   cache?: ExactCacheStore,
   semantic?: SemanticCacheDependencies,
+  cacheSettings?: CacheSettingsStore,
 ) => {
   const router = Router();
 
@@ -51,6 +53,7 @@ export const createChatRouter = (
       topics,
       cache,
       semantic,
+      cacheSettings,
     ),
   );
 

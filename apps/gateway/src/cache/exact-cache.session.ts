@@ -1,3 +1,5 @@
+import { cacheSettingsViewSchema } from "@tomato/contracts";
+import type { CacheSettingsStore } from "@tomato/database";
 import { prepareSemanticCache } from "./semantic-cache.session.js";
 import type {
   SemanticCacheDependencies,
@@ -43,6 +45,7 @@ export const prepareExactCache = async (options: {
   attribution: ReturnType<typeof createResponseAttribution>;
   budget: Omit<BudgetExecution, "teamId" | "requestId">;
   store?: ExactCacheStore;
+  settingsStore?: CacheSettingsStore;
   semantic?: SemanticCacheDependencies;
   signal: AbortSignal;
 }) => {
@@ -81,6 +84,26 @@ export const prepareExactCache = async (options: {
   )
     return bypass;
 
+  const savedSettings = await bounded(
+    () =>
+      options.settingsStore?.get(http.identity!.teamId) ??
+      Promise.resolve(undefined),
+  );
+  const parsedSettings = cacheSettingsViewSchema.safeParse(savedSettings);
+
+  if (signal.aborted || reply.destroyed) return bypass;
+
+  if (
+    !parsedSettings.success ||
+    parsedSettings.data.teamId !== http.identity!.teamId
+  ) {
+    reply.header("x-tomato-cache", "UNAVAILABLE");
+
+    return bypass;
+  }
+
+  const settings = parsedSettings.data;
+
   let key: string;
   let semanticIdentity: SemanticCacheIdentity;
 
@@ -93,6 +116,11 @@ export const prepareExactCache = async (options: {
     );
 
     const identity = {
+      cacheSettings: {
+        revision: settings.revision,
+        ttlSeconds: settings.ttlSeconds,
+        minSimilarity: settings.minSimilarity,
+      },
       teamId: http.identity!.teamId,
       requestedModel: options.model,
       request: options.input,
@@ -113,6 +141,8 @@ export const prepareExactCache = async (options: {
     semanticIdentity = {
       teamId: identity.teamId,
       text,
+      ttlSeconds: settings.ttlSeconds,
+      minSimilarity: settings.minSimilarity,
       intent: publicFaqIntent(text)!,
       contextHash: cacheFingerprint({
         cacheVersion: "semantic-v1",
@@ -130,7 +160,7 @@ export const prepareExactCache = async (options: {
     return bypass;
   }
 
-  const cached = await bounded(() => store.get(key));
+  const cached = await bounded(() => store.get(key, settings.ttlSeconds));
 
   if (signal.aborted || reply.destroyed) return bypass;
 
@@ -181,7 +211,7 @@ export const prepareExactCache = async (options: {
       )
         return;
 
-      await bounded(() => store.put(key, value));
+      await bounded(() => store.put(key, value, settings.ttlSeconds));
       await semantic?.save(value);
     },
   };

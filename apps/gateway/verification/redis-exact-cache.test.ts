@@ -93,3 +93,26 @@ verify(
     }
   },
 );
+
+verify(
+  "a configured one-second TTL expires on Redis without refreshing on read",
+  async (t) => {
+    const f = await fixture();
+    const key = f.keys[0]!;
+
+    t.after(() => f.cleanup());
+
+    await f.store.put(
+      key,
+      { model: "synthetic", content: "Short-lived answer" },
+      1,
+    );
+
+    assert.ok(Number(await f.second.send("PTTL", [key])) <= 1000);
+    assert.ok(await f.other.get(key, 1));
+
+    await sleep(1100);
+
+    assert.equal(await f.other.get(key, 1), null);
+  },
+);
