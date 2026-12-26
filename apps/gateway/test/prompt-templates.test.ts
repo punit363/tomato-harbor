@@ -1,85 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import type {
-  IdentityStore,
-  PromptTemplateStore,
-  StoredPrompt,
-} from "@tomato/database";
-import { buildApp } from "../src/app.js";
-import { readConfig } from "../src/config.js";
-import { generateKey } from "../src/services/api-keys.service.js";
-import { createHttpClient } from "./http.js";
-
-const fixture = () => {
-  const teamId = "12345678-1234-4234-8234-123456789abc";
-  const otherId = "22345678-1234-4234-8234-123456789abc";
-  const key = generateKey();
-  const admin = "synthetic-admin-key-longer-than-thirty-two-characters";
-  const rows = new Map<string, StoredPrompt>();
-  const prompts: PromptTemplateStore = {
-    create: async (team, input) => {
-      const id = `${team}:${input.name}`;
-      const old = rows.get(id);
-
-      if (old) return old.template === input.template ? old : "conflict";
-
-      const row = { teamId: team, ...input, createdAt: new Date() };
-
-      rows.set(id, row);
-
-      return row;
-    },
-    get: async (team, name) => rows.get(`${team}:${name}`),
-    list: async (team) => ({
-      items: [...rows.values()]
-        .filter((row) => row.teamId === team)
-        .map(({ name, createdAt }) => ({ name, createdAt })),
-      next: null,
-    }),
-  };
-  const identity = {
-    authenticate: async (digest: string) =>
-      digest === key.digest ? { teamId, keyId: teamId, rpm: 60 } : undefined,
-  } as IdentityStore;
-  const client = createHttpClient(
-    buildApp(
-      readConfig({ ADMIN_API_KEY: admin, LOG_LEVEL: "silent" }),
-      identity,
-      [],
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      prompts,
-    ),
-  );
-  const author = (template: string, team = teamId) =>
-    client.request({
-      url: `/api/admin/teams/${team}/prompts`,
-      method: "POST",
-      headers: { authorization: `Bearer ${admin}` },
-      payload: { name: "refund", template },
-    });
-  const render = (variables: unknown, extra = {}) =>
-    client.request({
-      url: "/v1/prompts/refund/render",
-      method: "POST",
-      headers: { authorization: `Bearer ${key.apiKey}` },
-      payload: { variables, ...extra },
-    });
-
-  return { client, author, render, admin, teamId, otherId, key };
-};
+import { promptFixture } from "./prompt-fixture.js";
 
 test("admin authoring and authenticated rendering preserve tenant scope and literal inserted values", async (t) => {
-  const f = fixture();
+  const f = promptFixture();
 
   t.after(() => f.client.close());
 
@@ -112,7 +36,7 @@ test("admin authoring and authenticated rendering preserve tenant scope and lite
 });
 
 test("unauthorized authoring, malformed syntax and extra variables fail without reflecting content", async (t) => {
-  const f = fixture();
+  const f = promptFixture();
 
   t.after(() => f.client.close());
 

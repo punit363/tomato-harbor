@@ -167,6 +167,7 @@ model TeamCacheSettings {
 }
 
 model PromptTemplate {
+  versions PromptVersion[]
   teamId String @map("team_id") @db.Uuid
   name String @db.VarChar(64)
   template String @db.Text
@@ -174,4 +175,15 @@ model PromptTemplate {
   team Team @relation(fields: [teamId], references: [id], onDelete: Restrict, onUpdate: NoAction)
   @@id([teamId, name])
   @@map("prompt_templates")
+}
+
+model PromptVersion {
+  teamId String @map("team_id") @db.Uuid
+  name String @db.VarChar(64)
+  version Int
+  template String @db.Text
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  prompt PromptTemplate @relation(fields: [teamId, name], references: [teamId, name], onDelete: Restrict, onUpdate: NoAction)
+  @@id([teamId, name, version])
+  @@map("prompt_versions")
 }

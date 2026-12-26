@@ -5,6 +5,7 @@ import {
   PromptTemplateError,
   promptNameSchema,
   promptTemplateInputSchema,
+  promptVersionSchema,
 } from "@tomato/contracts";
 import type { PromptTemplateStore } from "@tomato/database";
 import type { RequestHandler } from "express";
@@ -38,7 +39,10 @@ export const promptTemplateController =
     const renderBody =
       operation === "render"
         ? z
-            .strictObject({ variables: z.record(z.string(), z.string()) })
+            .strictObject({
+              variables: z.record(z.string(), z.string()),
+              version: promptVersionSchema.optional(),
+            })
             .safeParse(request.body)
         : undefined;
 
@@ -79,7 +83,17 @@ export const promptTemplateController =
         return;
       }
 
-      const saved = await store.get(team.data, name!.data!);
+      const requestedVersion = renderBody?.success
+        ? renderBody.data.version
+        : undefined;
+
+      if (requestedVersion !== undefined && !store.getVersion)
+        throw new Error();
+
+      const saved =
+        requestedVersion !== undefined
+          ? await store.getVersion!(team.data, name!.data!, requestedVersion)
+          : await store.get(team.data, name!.data!);
 
       if (!saved) {
         reply.status(404).json({ error: { code: "prompt_not_found" } });
@@ -89,6 +103,7 @@ export const promptTemplateController =
       if (operation === "render" && renderBody?.success) {
         reply.json({
           name: saved.name,
+          version: requestedVersion ?? 1,
           ...renderPrompt(saved.template, renderBody.data.variables),
         });
         return;

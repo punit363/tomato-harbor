@@ -106,4 +106,5 @@ export {
   createPromptTemplateStore,
   type PromptTemplateStore,
   type StoredPrompt,
+  type StoredPromptVersion,
 } from "./prompts/prompt-template.store.js";

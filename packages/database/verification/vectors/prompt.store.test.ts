@@ -17,6 +17,9 @@ verify(
     });
 
     t.after(async () => {
+      await database.db.promptVersion.deleteMany({
+        where: { teamId: { in: [first.id, other.id] } },
+      });
       await database.db.promptTemplate.deleteMany({
         where: { teamId: { in: [first.id, other.id] } },
       });
