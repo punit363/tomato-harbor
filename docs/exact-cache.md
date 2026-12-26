@@ -24,7 +24,7 @@ The first successful eligible response has `X-Tomato-Cache: MISS`; the second ha
 
 ## Initial eligibility and bypasses
 
-The initial allowlist contains exactly:
+The six base FAQ questions are:
 
 - What is the refund policy?
 - What is Tomato's refund policy?
@@ -33,7 +33,7 @@ The initial allowlist contains exactly:
 - What payment methods are accepted?
 - What are the customer support hours?
 
-Eligibility matching ignores surrounding whitespace and letter case only. It does not normalize cache identity. This is a deliberately small public-FAQ rollout, not a general classifier or a claim that all public questions are cacheable.
+Task 3.04 adds four reviewed paraphrases to this catalog; see [semantic caching](semantic-cache.md). Eligibility matching ignores surrounding whitespace and letter case only. It does not normalize cache identity. This is a deliberately small public-FAQ rollout, not a general classifier or a claim that all public questions are cacheable.
 
 All other text, conversations, system/developer prompts, named/extended messages, tool requests, structured-output requests, streaming and requests with a `user` field bypass. This also excludes personalized/action-taking content and redacted identifiers rather than sharing placeholder-based answers. Prompt-registry bindings are not implemented yet; future integration must preserve the resolved prompt/version context.
 
@@ -49,10 +49,10 @@ Each cache read/write waits at most 100 ms. Underlying Redis commands may finish
 
 Header outcomes are `HIT`, `MISS`, `BYPASS` and `UNAVAILABLE` (read failure/timeout). They describe the lookup decision, not a guarantee that a subsequent write succeeded. Protected responses retain `Cache-Control: no-store` for browser/proxy caching. Aggregate cache metrics and trace-schema cache outcomes belong to task 3.08 and are not added here.
 
-A hit requires valid current model/pricing limits but uses no team token/INR allowance. Thus a zero/exhausted spending budget can still receive a free cache hit; a miss must pass ordinary atomic budget admission. Disabling a key/team or setting key RPM to zero still prevents access. There are no fabricated provider usage/ledger rows on hits.
+A hit requires valid current model/pricing limits but uses no team token/INR allowance. Thus a zero/exhausted spending budget can still receive a free cache hit; a miss must pass ordinary atomic budget admission. Disabling a key/team or setting key RPM to zero still prevents access. There are no fabricated provider usage/ledger rows on exact hits. Semantic hits additionally consume embedding quota; see the separate semantic-cache guide for embedding accounting limits.
 
 ## Verification and limits
 
 Unit and single-service fake-dependency tests cover exact hits, new response identity, zero duplicate accounting, keys/options/tenant/policy isolation, current authentication and RPM enforcement, request/response bypasses, Redis errors/timeouts, malformed data, PII rechecks and cancellation. Independent Redis component tests cover two-client persistence, TTL, key-bound payloads, corruption and bounded reads. Existing `test:redis` discovery includes the new suite in CI; no live provider or full-system end-to-end test is needed for these checks.
 
-No semantic reuse or pgvector lookup is wired yet. There is no similarity threshold, prompt registry, generalized eligibility policy, per-team cache controls, aggregate hit/savings metrics, global cache size quota, single-flight/stampede suppression or load benchmark. Simultaneous misses can independently call providers under existing budgets/RPM limits and the last successful write wins. Exact caching can reuse stochastic output and may remain stale until TTL or configuration invalidation; clients can bypass when freshness matters. Expand the allowlist only with appropriate context isolation and correctness evidence.
+Semantic/pgvector reuse now follows eligible exact misses when configured; see [semantic caching](semantic-cache.md). There is no similarity threshold, prompt registry, generalized eligibility policy, per-team cache controls, aggregate hit/savings metrics, global cache size quota, single-flight/stampede suppression or load benchmark. Simultaneous misses can independently call providers under existing budgets/RPM limits and the last successful write wins. Exact caching can reuse stochastic output and may remain stale until TTL or configuration invalidation; clients can bypass when freshness matters. Expand the allowlist only with appropriate context isolation and correctness evidence.

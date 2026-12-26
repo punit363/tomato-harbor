@@ -1,3 +1,4 @@
+import type { SemanticCacheDependencies } from "../src/cache/semantic-cache.types.js";
 import type {
   ExactCacheStore,
   CachedText,
@@ -48,6 +49,7 @@ export const exactFixture = (
     events?: TraceEvent[];
     rpm?: number;
     hooks?: boolean;
+    semantic?: SemanticCacheDependencies;
   } = {},
 ) => {
   const cache = memoryExactCache();
@@ -66,6 +68,7 @@ export const exactFixture = (
     options.topics,
     options.cache ?? cache.store,
     options.teamId,
+    options.semantic,
   );
   const ask = (payload: unknown = faq, headers: Record<string, string> = {}) =>
     f.client.request({

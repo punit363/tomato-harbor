@@ -1,3 +1,5 @@
+import { createConfiguredEmbeddings } from "./embeddings/configured-embeddings.js";
+import { startSemanticCacheCleanup } from "./cache/semantic-cache-cleanup.js";
 import { createRedisExactCache } from "./cache/redis-exact-cache.store.js";
 import { createServer } from "node:http";
 import {
@@ -7,6 +9,7 @@ import {
   createObservabilityStore,
   createRoutingStore,
   createTopicPolicyStore,
+  createSemanticCacheStore,
 } from "@tomato/database";
 import { buildApp } from "./app.js";
 import { readConfig } from "./config.js";
@@ -42,6 +45,18 @@ const main = async () => {
     : undefined;
   const traces = createTraceProducer(traceRedis);
 
+  const embeddings = createConfiguredEmbeddings(config);
+  const semanticStore = database
+    ? createSemanticCacheStore(database.db)
+    : undefined;
+  const semantic =
+    embeddings && semanticStore
+      ? { embeddings, store: semanticStore }
+      : undefined;
+  const cleanup = semanticStore
+    ? startSemanticCacheCleanup(semanticStore)
+    : undefined;
+
   const app = buildApp(
     config,
     database ? createIdentityStore(database.db) : undefined,
@@ -54,6 +69,7 @@ const main = async () => {
     database ? createRoutingStore(database.db) : undefined,
     database ? createTopicPolicyStore(database.db) : undefined,
     cacheRedis ? createRedisExactCache(cacheRedis) : undefined,
+    semantic,
   );
   const server = createServer({ requestTimeout: 30_000 }, app);
   let closing = false;
@@ -77,6 +93,7 @@ const main = async () => {
       traceRedis?.close();
       redis?.close();
       cacheRedis?.close();
+      cleanup?.close();
       await database?.close();
     } catch {
       process.exitCode = 1;
@@ -110,6 +127,7 @@ const main = async () => {
     traceRedis?.close();
     redis?.close();
     cacheRedis?.close();
+    cleanup?.close();
     await database?.close();
     throw new Error("Gateway could not listen on the configured address");
   }

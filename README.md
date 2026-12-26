@@ -495,3 +495,7 @@ Apply `0015_enable_vector`, generated `0016_embedding_candidates` and `0017_vect
 ### Exact response cache
 
 The gateway can reuse eligible public FAQ responses through the existing Redis deployment. Authentication, RPM and current policies still apply; cache hits make no new provider charge. See [exact-cache behavior and limitations](docs/exact-cache.md) for the initial allowlist, key isolation, bypass headers, fixed expiry and verification.
+
+### Semantic response cache
+
+After eligible exact misses, the gateway can use existing Gemini embeddings and scoped PostgreSQL answer bindings to reuse reviewed FAQ paraphrases. See [semantic-cache flow, migrations and limits](docs/semantic-cache.md) for context isolation, initial threshold, fixed expiry, quotas and verification.

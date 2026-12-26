@@ -17,7 +17,7 @@ const canonical = (value: unknown): unknown => {
   return value;
 };
 
-export const exactCacheKey = (input: {
+export interface CacheKeyInput {
   teamId: string;
   requestedModel: string;
   request: ChatRequest;
@@ -31,7 +31,12 @@ export const exactCacheKey = (input: {
   topicsVersion: string;
   // Bind implicit output caps and pricing/model-limit snapshots as well as user options.
   execution: unknown;
-}) =>
-  `cache:exact:v1:${createHash("sha256")
+}
+
+export const cacheFingerprint = (input: unknown): string =>
+  createHash("sha256")
     .update(JSON.stringify(canonical(input)))
-    .digest("hex")}`;
+    .digest("hex");
+
+export const exactCacheKey = (input: CacheKeyInput) =>
+  `cache:exact:v1:${cacheFingerprint(input)}`;

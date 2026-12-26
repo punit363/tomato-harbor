@@ -1,3 +1,4 @@
+import type { SemanticCacheDependencies } from "./cache/semantic-cache.types.js";
 import type { ExactCacheStore } from "./cache/exact-cache.types.js";
 import express, { type Express } from "express";
 import type {
@@ -51,6 +52,7 @@ export const buildApp = (
   routing?: RoutingStore,
   topics?: TopicPolicyStore,
   cache?: ExactCacheStore,
+  semantic?: SemanticCacheDependencies,
 ): Express => {
   const app = express();
 
@@ -94,6 +96,7 @@ export const buildApp = (
       routing,
       topics,
       cache,
+      semantic,
     ),
   );
 

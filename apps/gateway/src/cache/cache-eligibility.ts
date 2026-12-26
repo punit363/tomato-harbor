@@ -4,16 +4,7 @@ import { EXACT_CACHE_MAX_BYTES } from "./exact-cache.types.js";
 import type { ChatRequest } from "../providers/provider.types.js";
 import { redactRequest } from "../guardrails/pii/redact-request.js";
 
-// A deliberately narrow rollout, not a classifier for arbitrary public/private text.
-// Match eligibility loosely, but retain the original bytes in the exact cache key.
-const publicQuestions = new Set([
-  "what is the refund policy?",
-  "what is tomato's refund policy?",
-  "how long does a refund take?",
-  "how long do refunds take?",
-  "what payment methods are accepted?",
-  "what are the customer support hours?",
-]);
+import { publicFaqIntent } from "./public-faq.js";
 
 export const eligibleExactRequest = (request: ChatRequest): boolean => {
   const message = request.messages[0];
@@ -33,7 +24,7 @@ export const eligibleExactRequest = (request: ChatRequest): boolean => {
   )
     return false;
 
-  return publicQuestions.has(message.content.trim().toLowerCase());
+  return publicFaqIntent(message.content) !== undefined;
 };
 
 const cacheableCompletion = z.looseObject({

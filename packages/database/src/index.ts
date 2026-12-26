@@ -90,3 +90,6 @@ export {
   type VectorCandidate,
   type VectorMatch,
 } from "./vectors/vector.types.js";
+
+export { createSemanticCacheStore } from "./semantic-cache/semantic-cache.store.js";
+export type { SemanticCacheStore } from "./semantic-cache/semantic-cache.types.js";

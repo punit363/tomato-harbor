@@ -1,3 +1,4 @@
+import type { SemanticCacheDependencies } from "../cache/semantic-cache.types.js";
 import { prepareExactCache } from "../cache/exact-cache.session.js";
 import type { ExactCacheStore } from "../cache/exact-cache.types.js";
 import { createOutputRepair } from "../guardrails/schema/repair-output.js";
@@ -48,6 +49,7 @@ export const createChatCompletion =
     routing?: RoutingStore,
     topics?: TopicPolicyStore,
     cache?: ExactCacheStore,
+    semantic?: SemanticCacheDependencies,
   ): RequestHandler =>
   async (request, reply) => {
     const parsed = chatCompletionSchema.safeParse(request.body);
@@ -178,6 +180,7 @@ export const createChatCompletion =
       attribution,
       budget,
       store: cache,
+      semantic,
       signal: cancellation.signal,
     });
 

@@ -1,3 +1,4 @@
+import type { SemanticCacheDependencies } from "../src/cache/semantic-cache.types.js";
 import type { ExactCacheStore } from "../src/cache/exact-cache.types.js";
 import { emptyTopicStore } from "./topic-policy.fake.js";
 import type {
@@ -106,6 +107,7 @@ export const chatFixture = (
   topics: TopicPolicyStore = emptyTopicStore(),
   cache?: ExactCacheStore,
   teamId = "2adf1ca1-a123-4234-9123-12abcdef5678",
+  semantic?: SemanticCacheDependencies,
 ) => {
   const key = generateKey();
   const unused = async (): Promise<never> => {
@@ -147,6 +149,7 @@ export const chatFixture = (
       routing,
       topics,
       cache,
+      semantic,
     ),
   );
 

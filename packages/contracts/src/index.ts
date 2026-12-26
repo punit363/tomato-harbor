@@ -49,3 +49,15 @@ export {
   vectorPutSchema,
   vectorSearchSchema,
 } from "./embeddings.js";
+
+export {
+  faqIntentSchema,
+  semanticCachePutSchema,
+  semanticCacheSearchSchema,
+  semanticCacheMatchSchema,
+  type FaqIntent,
+  type SemanticCachePut,
+  type SemanticCacheSearch,
+  type SemanticCacheEntry,
+  type SemanticCacheMatch,
+} from "./semantic-cache.js";
