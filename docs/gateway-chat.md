@@ -84,7 +84,7 @@ Provider authentication failures are upstream failures (502), not a rejection of
 
 Tests use the actual Express server and, in compatibility cases, the official OpenAI client against an ephemeral localhost port with fake identity/provider dependencies. Provider adapter tests separately exercise the SDK using injected fake fetch. No live provider, PostgreSQL, Redis or deployment end-to-end tests were run. Live provider calls require user permission under repository instructions.
 
-This slice does not implement per-team routing policies, token/INR budgets, PII redaction, blocked topics, JSON repair, tracing, prompt registry or exact contest evaluation hooks. Full readiness remains 503. Keep the existing localhost default while those controls are being developed. Attempt, response-establishment and active-stream idle deadlines are described below.
+This slice does not implement per-team routing policies, PII redaction, blocked topics, JSON repair, tracing, prompt registry or exact contest evaluation hooks. Full readiness remains 503. Keep the existing localhost default while those controls are being developed. Attempt, response-establishment and active-stream idle deadlines are described below.
 
 ## Request-scoped chaos testing
 
@@ -92,7 +92,7 @@ Enable `ENABLE_EVAL_HOOKS=true`, then call `GET /api/eval/providers` to retrieve
 
 Discovery returns 404 when hooks are disabled. Disabled chaos headers are ignored. Enabled malformed/unknown headers return 400 with `invalid_chaos_header` without echoing input. If exclusion leaves no available provider, chat returns 503 with `provider_unavailable`. This changes no shared health state and performs no real failed-provider attempt. It does not yet test runtime retries or circuit-breaker behavior.
 
-The evaluation team-creation endpoint is not implemented in this slice because its budget and blocked-topic parameters still lack backing enforcement.
+The evaluation team-creation endpoint is not implemented in this slice because its blocked-topic parameters and creation wiring still lack backing enforcement.
 
 ## Runtime fallback
 
@@ -100,7 +100,7 @@ The request starts with the provider selected by model or configured priority. A
 
 An empty stream is treated as retryable unavailability, allowing a safe alternate attempt; if exhausted, it returns 503/provider_unavailable. Mid-stream failures never use an alternate provider. This is deliberately conservative even for usage-only chunks hidden from the HTTP client.
 
-The successful response reports its own model/usage, not a sum of attempted providers. Failed-attempt charges, attempt traces and budget reservations remain future accounting work. A shared response-establishment deadline now bounds this sequence; per-attempt and stream-idle deadlines are described below. Shared circuit breakers are now applied before retry execution; live provider recovery verification remains pending.
+The successful response reports its own model/usage, not a sum of attempted providers. Live per-attempt reservations retain uncertain failures and settle confirmed usage; attempt traces remain future work. A shared response-establishment deadline now bounds this sequence; per-attempt and stream-idle deadlines are described below. Shared circuit breakers are now applied before retry execution; live provider recovery verification remains pending.
 
 ## Retry walkthrough
 
@@ -146,4 +146,10 @@ For positive limits, the store uses a hashed team/key tuple as a Redis sorted-se
 - Null: skip RPM storage; other controls still apply, including Redis-backed circuit health.
 - Missing/unavailable/corrupt admission storage: sanitized HTTP 503/rate_limit_unavailable, with no automatic admission retry. The command may have succeeded before a timeout; an unused slot is safer than duplicate admission.
 
-Counters reset naturally through expiration; key rotation creates an independent window. Admission is not refunded after provider errors or disconnects. This feature does not implement token/INR budgets, concurrent-stream caps, platform-wide rate controls or evaluation-team creation. Redis loss/eviction/clock movement can change history; sorted-set memory grows with admissions within the minute. Tests use fake dependencies for HTTP and isolated Redis store checks, not live provider or whole-system E2E calls.
+Counters reset naturally through expiration; key rotation creates an independent window. Admission is not refunded after provider errors or disconnects. RPM is separate from the live token/INR gate; concurrent-stream caps, platform-wide rate controls and evaluation-team creation remain unfinished. Redis loss/eviction/clock movement can change history; sorted-set memory grows with admissions within the minute. Tests use fake dependencies for HTTP and isolated Redis store checks, not live provider or whole-system E2E calls.
+
+## Live budget admission
+
+Every provider attempt now passes through the [live budget wrapper](live-budget-enforcement.md), after circuit admission and inside the retry allowance. Configure PRICING_CONFIG_JSON, BUDGET_MODEL_LIMITS_JSON and budget storage. The wrapper reserves operator-verified full input ceilings at uncached rates plus an explicit output cap. Missing setup returns 503; exhausted allowances return 429/budget_exhausted before any SDK call. Those failures are terminal and neutral to provider failure counts.
+
+Each retry/fallback reserves separately. Valid normal/complete-stream usage settles with pinned prices and durable token breakdown; client-hidden usage is still observed. Unknown usage, interrupted streams and post-invocation errors retain holds. Cancellation before invocation releases known unused capacity. Settlement failures never replay a provider success. Single-completion text/function-tool billing is supported; image/audio, unrecognized billing extensions and above-limit output counts return 400. Admin budget status reports inference_enforced=true; readiness and reconciliation tooling remain separate concerns. No live provider capability/limit verification is claimed.

@@ -2,18 +2,22 @@ import type {
   ChatCompletion,
   ChatCompletionChunk,
 } from "openai/resources/chat/completions";
-import type { IdentityStore } from "@tomato/database";
+import type { BudgetStore, IdentityStore } from "@tomato/database";
 import type { LLMProvider } from "../src/providers/provider.types.js";
 import { generateKey } from "../src/services/api-keys.service.js";
 import type { RateLimitStore } from "../src/rate-limits/rate-limit.types.js";
 import type { CircuitStore } from "../src/breaker/breaker.types.js";
 import { buildApp } from "../src/app.js";
 import { readConfig } from "../src/config.js";
+import {
+  liveBudgetStore,
+  syntheticBudgetConfig,
+} from "./live-budget.fixtures.js";
 import { createHttpClient } from "./http.js";
 
 export const chatInput = {
   model: "auto",
-  messages: [{ role: "user", content: "Hello" }],
+  messages: [{ role: "user" as const, content: "Hello" }],
 };
 export const completion: ChatCompletion = {
   id: "chat-fixture",
@@ -74,6 +78,10 @@ export const chatFixture = (
     consume: async () => ({ allowed: true, retryAfterMs: 0 }),
   },
   rpm: number | null = 60,
+  budgets: BudgetStore | null = liveBudgetStore().store,
+  budgetConfig: ReturnType<
+    typeof syntheticBudgetConfig
+  > | null = syntheticBudgetConfig(providers),
 ) => {
   const key = generateKey();
   const unused = async (): Promise<never> => {
@@ -94,11 +102,18 @@ export const chatFixture = (
       readConfig({
         LOG_LEVEL: "silent",
         ENABLE_EVAL_HOOKS: String(enableEvaluationHooks),
+        ...(providers.length && budgetConfig
+          ? {
+              PRICING_CONFIG_JSON: JSON.stringify(budgetConfig.pricing),
+              BUDGET_MODEL_LIMITS_JSON: JSON.stringify(budgetConfig.limits),
+            }
+          : {}),
       }),
       store,
       providers,
       circuits,
       rateLimits,
+      budgets ?? undefined,
     ),
   );
 

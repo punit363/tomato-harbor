@@ -69,6 +69,7 @@ model BudgetReservation {
   @@map("budget_reservations")
 }
 model BudgetSettlement {
+  usage Json? @db.JsonB
   teamId String @map("team_id") @db.Uuid
   reservationId String @map("reservation_id") @db.Uuid
   tokens BigInt

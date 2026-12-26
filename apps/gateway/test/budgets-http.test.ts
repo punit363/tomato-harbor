@@ -42,7 +42,7 @@ test("budget status serializes money and integer counters without precision loss
     inr: "4997.000000000",
   });
   assert.equal(response.json().period_start, "2026-12-01");
-  assert.equal(response.json().inference_enforced, false);
+  assert.equal(response.json().inference_enforced, true);
 });
 
 test("budget configuration uses exact nanorupees and preserves zero/null", async (t) => {

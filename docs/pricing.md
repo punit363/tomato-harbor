@@ -1,6 +1,6 @@
 # Versioned pricing and INR quotes
 
-This feature supplies the pricing foundation for later budget reservations, usage accounting and cheapest-model routing. It does not charge an account, enforce a budget, call a provider or change existing inference behavior. The current snapshot is loaded at startup; changing it requires a gateway restart. Historical snapshots are not yet stored in a database: retain configuration revisions and quote snapshots for reproducibility until the usage ledger is implemented.
+The pricing module supplies exact quotes used by live budget reservations and settlement, and later cheapest-model routing. Its admin quote endpoint never invokes a provider or charges an account. Pricing loads at startup and changes require restart. Reservations retain the full pricing snapshot for durable settlement; a general pricing-history registry/UI remains separate work.
 
 ## Operator configuration
 
@@ -76,7 +76,7 @@ The synthetic example above returns `totalNanorupees: "88000000"` and `totalInr:
 
 `pricing/decimal.ts` converts validated decimals to integers scaled by 10^9. `pricing/quote.service.ts` subtracts cached input once, multiplies token counts by the relevant USD-per-million rates, then multiplies by the FX rate using BigInt. It divides the combined numerator by 10^15 to obtain nanorupees, rounding **up once for the aggregate charge**. One nanorupee is 10^-9 INR. It does not round per token category or per token, and it never converts money through a JavaScript Number.
 
-This is an exact quote for the supplied counts and flat-rate profile, not proof of the provider's bill. Inputs are operator-supplied; provider-reported usage mapping, missing/uncertain usage, per-attempt settlement, budget reservations and durable ledger persistence remain subsequent tasks. Streaming usage is not collected or charged here. No fake token estimate is passed off as actual usage. Tool/API fees, audio/image token categories, tiered or long-context pricing, batch discounts, currency fees and taxes are outside this profile. Do not use flat-rate quotes for unsupported billing modes; later accounting must reject or explicitly support them. Zero price is allowed only when explicitly configured, never as the fallback for missing pricing.
+This is an exact quote for the supplied counts and flat-rate profile, not proof of the provider's bill. Inputs are operator-supplied. The [live budget wrapper](live-budget-enforcement.md) now normalizes compatible provider usage, reserves/settles each attempt, observes hidden streaming usage and retains unknown holds; the pure quote endpoint remains side-effect free. No fake token estimate is passed off as actual usage. Tool/API fees, audio/image token categories, tiered or long-context pricing, batch discounts, currency fees and taxes are outside this profile. Do not use flat-rate quotes for unsupported billing modes; later accounting must reject or explicitly support them. Zero price is allowed only when explicitly configured, never as the fallback for missing pricing.
 
 ## Verification
 

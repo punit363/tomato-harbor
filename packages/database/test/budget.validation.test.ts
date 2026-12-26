@@ -102,3 +102,24 @@ test("reservation metadata must carry its version and cannot be oversized", () =
     BudgetError,
   );
 });
+
+test("confirmed usage must match total and cached input must be a subset", async () => {
+  const { validateActual } =
+    await import("../src/budgets/budget.validation.js");
+  const actual = {
+    tokens: 12n,
+    nanorupees: 8n,
+    usage: { inputTokens: 10n, cachedInputTokens: 2n, outputTokens: 2n },
+  };
+
+  assert.doesNotThrow(() => validateActual(actual));
+  assert.throws(() => validateActual({ ...actual, tokens: 13n }), BudgetError);
+  assert.throws(
+    () =>
+      validateActual({
+        ...actual,
+        usage: { ...actual.usage, cachedInputTokens: 11n },
+      }),
+    BudgetError,
+  );
+});

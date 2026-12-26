@@ -20,7 +20,10 @@ for (const requested of [
       fakeProvider({
         complete: async (input) => {
           calls.push("openai");
-          assert.deepEqual(input, { messages: chatInput.messages });
+          assert.deepEqual(input, {
+            messages: chatInput.messages,
+            max_completion_tokens: 2048,
+          });
           return completion;
         },
       }),
@@ -106,7 +109,7 @@ test("tool metadata and structured-output options reach the provider unchanged",
         const { model: _model, ...expected } = payload;
 
         assert.equal(_model, "auto");
-        assert.deepEqual(input, expected);
+        assert.deepEqual(input, { ...expected, max_completion_tokens: 2048 });
 
         return completion;
       },

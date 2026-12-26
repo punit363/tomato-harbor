@@ -60,7 +60,17 @@ export const buildApp = (
   app.use("/v1", createIdentityRouter());
   app.use(
     "/v1",
-    createChatRouter(providers, config.ENABLE_EVAL_HOOKS, circuits, rateLimits),
+    createChatRouter(
+      providers,
+      config.ENABLE_EVAL_HOOKS,
+      circuits,
+      rateLimits,
+      {
+        store: budgets,
+        catalog: config.PRICING_CONFIG_JSON,
+        limits: config.BUDGET_MODEL_LIMITS_JSON,
+      },
+    ),
   );
 
   app.use(notFound);

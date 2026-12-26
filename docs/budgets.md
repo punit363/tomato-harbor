@@ -1,6 +1,6 @@
 # Team budgets and durable reservation accounting
 
-This slice implements budget configuration, status and transactional accounting primitives. **Live chat requests are not yet budget-enforced.** Administrator responses explicitly include `inference_enforced: false`. The next integration must supply verified per-model reservation bounds, reserve before each billable provider attempt and finalize every normal, streaming and cancellation path. Configuring a zero budget here does not yet stop chat; it stops new calls to the reservation store.
+Budget configuration and transactional accounting are now connected to live provider attempts. Administrator responses include `inference_enforced: true`; missing pricing, verified limits or storage fail closed. See [live admission, configuration and cancellation](live-budget-enforcement.md) for the required operator setup and supported profile.
 
 ## Configuration and status
 
@@ -62,7 +62,7 @@ stateDiagram-v2
 
 `budget-finalization.ts` locks the team and the original reservation context. Settlement inserts one actual-usage row, removes the full hold, increments spent by the confirmed actual amounts and marks the reservation settled in one transaction. Repeating the same amounts returns the existing settlement; changed amounts reject. The store never updates/deletes an existing settlement. Database operators remain privileged; this is service-level ledger immutability, not tamper-proof storage.
 
-Actual usage greater than the reservation is recorded truthfully and flagged `overrun`, rather than suppressed to fit a limit. Available allowance clamps to zero and exhausted budgets reject future reservations. This is why upcoming live admission must reserve conservative, verified upper bounds; primitives alone do not guarantee a hard provider-spend cap. If actual/cumulative values exceed the 64-bit storage bound or the database fails, settlement rolls back and the hold remains for reconciliation.
+Actual usage greater than the reservation is recorded truthfully and flagged `overrun`, rather than suppressed to fit a limit. Available allowance clamps to zero and exhausted budgets reject future reservations. Live admission reserves conservative operator-verified bounds; correct limits and pricing remain prerequisites for a hard provider-spend cap. If actual/cumulative values exceed the 64-bit storage bound or the database fails, settlement rolls back and the hold remains for reconciliation.
 
 `release` is safe only when the caller knows billable execution did not occur. Repeated release is idempotent. It cannot undo settlement or release an uncertain hold. `markUncertain` retains the entire hold; a crash also leaves a persisted hold. There is no TTL or automatic stale-hold release: elapsed time is not proof that a provider did not bill. Until reconciliation tooling is built, internal operators must explicitly determine actual usage and settle it, including confirmed zero. A reservation ID is accounting idempotency, not provider execution idempotency; upcoming orchestration must not replay unknown remote work merely because the same hold exists.
 
@@ -70,12 +70,12 @@ Deactivated teams cannot start new reservations, but existing usage still settle
 
 ## Pricing integration
 
-`apps/gateway/src/budgets/budget-accounting.service.ts` is an internal bridge, not a chat middleware.
+`apps/gateway/src/budgets/budget-accounting.service.ts` is the internal pricing bridge used by the live budget provider wrapper.
 
 - `reserve` receives explicit token upper bounds, calls the exact quote service and stores both quoted amounts and the full versioned pricing catalog plus selected provider/model.
 - `settle` loads that saved snapshot, reconstructs/verifies its version and requires the same provider/model. It quotes confirmed actual counts using those original rates/FX, even when the active catalog has changed, then invokes transactional settlement.
 
-The caller must supply valid bounds and confirmed usage; there is no fabricated token estimate. Unknown/missing pricing errors before reservation. Catalog history needed for this reservation is now stored with it, while general pricing-registry/history UI remains separate. Unknown usage, provider retries/fallback and multimodal/tiered fees need explicit orchestration/support in the following slice. This feature does not execute provider requests, map provider usage, enforce budgets on `/v1/chat/completions`, implement the contest evaluation-team endpoint or award the whole M3 category.
+The caller must supply valid bounds and confirmed usage; there is no fabricated token estimate. Unknown/missing pricing errors before reservation. Catalog history needed for this reservation is now stored with it, while general pricing-registry/history UI remains separate. Live attempt orchestration now handles retries/fallback, provider usage, streaming and cancellations as described in the linked guide. Multimodal/tiered fees remain unsupported and fail closed in live admission. The contest evaluation-team endpoint and live-provider verification remain separate work; no whole-category score is claimed.
 
 ## Verification
 

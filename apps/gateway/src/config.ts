@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { modelLimitsSchema } from "./budgets/execution/model-limits.js";
 import { parsePricingConfig } from "./pricing/pricing-catalog.js";
 
 const port = z
@@ -46,6 +47,24 @@ const envSchema = z.object({
     .transform((value) => value || undefined)
     .pipe(z.string().min(32).optional())
     .optional(),
+  BUDGET_MODEL_LIMITS_JSON: z
+    .string()
+    .trim()
+    .max(262144)
+    .optional()
+    .transform((value, context) => {
+      if (!value) return undefined;
+
+      try {
+        return modelLimitsSchema.parse(JSON.parse(value));
+      } catch {
+        context.addIssue({
+          code: "custom",
+          message: "Invalid model reservation limits",
+        });
+        return z.NEVER;
+      }
+    }),
   PRICING_CONFIG_JSON: z
     .string()
     .trim()

@@ -1,4 +1,5 @@
 import type { ApiErrorResponse } from "@tomato/contracts";
+import { BudgetExecutionError } from "../budgets/execution/budget-execution-error.js";
 import { ProviderError } from "../providers/provider-error.js";
 
 export const chatError = (
@@ -8,6 +9,30 @@ export const chatError = (
   body: ApiErrorResponse;
   retryAfter?: string;
 } => {
+  if (error instanceof BudgetExecutionError) {
+    return {
+      status: error.status,
+      body: {
+        error: {
+          message:
+            error.status === 429
+              ? "Team budget cannot admit this provider attempt."
+              : error.status === 400
+                ? "Request is outside the supported budget billing profile or output cap."
+                : "Budget admission is not available for this model.",
+          type:
+            error.status === 429
+              ? "rate_limit_error"
+              : error.status === 400
+                ? "invalid_request_error"
+                : "server_error",
+          code: error.code,
+          param: null,
+        },
+      },
+    };
+  }
+
   const provider = error instanceof ProviderError ? error : undefined;
   const status =
     provider?.code === "provider_timeout"
