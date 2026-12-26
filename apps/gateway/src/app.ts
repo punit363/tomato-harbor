@@ -27,6 +27,9 @@ import {
 } from "./rate-limits/rate-limit.types.js";
 import { createPricingRouter } from "./routes/pricing.routes.js";
 
+import { createRequestTraceMiddleware } from "./tracing/request-trace.middleware.js";
+import { silentTraceSink, type TraceSink } from "./tracing/trace.events.js";
+
 export const buildApp = (
   config: GatewayConfig,
   store?: IdentityStore,
@@ -34,6 +37,7 @@ export const buildApp = (
   circuits: CircuitStore = unavailableCircuitStore,
   rateLimits: RateLimitStore = unavailableRateLimitStore,
   budgets?: BudgetStore,
+  traces: TraceSink & { snapshot?: () => unknown } = silentTraceSink,
 ): Express => {
   const app = express();
 
@@ -41,6 +45,7 @@ export const buildApp = (
   app.disable("etag");
 
   app.use(requestContext);
+  app.use(createRequestTraceMiddleware(traces));
   app.use(createHealthRouter());
 
   // Authentication must run before parsing protected request bodies.
@@ -72,6 +77,12 @@ export const buildApp = (
       },
     ),
   );
+
+  app.get("/api/admin/observability/producer", (_request, reply) => {
+    reply
+      .header("cache-control", "no-store")
+      .json(traces.snapshot?.() ?? { configured: false });
+  });
 
   app.use(notFound);
   app.use(createErrorHandler(config));

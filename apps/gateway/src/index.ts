@@ -12,6 +12,8 @@ import { createRedisCircuitStore } from "./breaker/redis-circuit.store.js";
 
 import { createRedisRateLimitStore } from "./rate-limits/redis-rate-limit.store.js";
 
+import { createTraceProducer } from "./tracing/trace-producer.js";
+
 const main = async () => {
   const config = readConfig(process.env);
   const database = config.DATABASE_URL
@@ -26,6 +28,11 @@ const main = async () => {
     ? createGatewayRedis(config.REDIS_URL)
     : undefined;
 
+  const traceRedis = config.REDIS_URL
+    ? createGatewayRedis(config.REDIS_URL)
+    : undefined;
+  const traces = createTraceProducer(traceRedis);
+
   const app = buildApp(
     config,
     database ? createIdentityStore(database.db) : undefined,
@@ -33,6 +40,7 @@ const main = async () => {
     redis ? createRedisCircuitStore(redis) : undefined,
     redis ? createRedisRateLimitStore(redis) : undefined,
     database ? createBudgetStore(database.db) : undefined,
+    traces,
   );
   const server = createServer({ requestTimeout: 30_000 }, app);
   let closing = false;
@@ -51,6 +59,9 @@ const main = async () => {
         server.close((error) => (error ? reject(error) : resolve())),
       );
 
+      await traces.flush();
+      traces.close();
+      traceRedis?.close();
       redis?.close();
       await database?.close();
     } catch {
@@ -81,6 +92,8 @@ const main = async () => {
         }),
       );
   } catch {
+    traces.close();
+    traceRedis?.close();
     redis?.close();
     await database?.close();
     throw new Error("Gateway could not listen on the configured address");

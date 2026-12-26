@@ -1,3 +1,4 @@
+import { emitTrace } from "../../tracing/trace.context.js";
 import { randomUUID } from "node:crypto";
 import { BudgetError, type BudgetStore } from "@tomato/database";
 import type {
@@ -50,12 +51,19 @@ export const beginBudgetAttempt = async (
   const release = async () => {
     try {
       await store.release(context.teamId, id);
+      emitTrace({ kind: "budget", reservationId: id, status: "released" });
     } catch (error) {
       if (!(
         error instanceof BudgetError &&
         error.code === "budget_reservation_not_found"
-      ))
+      )) {
         report("budget_release_failed");
+        emitTrace({
+          kind: "budget",
+          reservationId: id,
+          status: "release_failed",
+        });
+      }
     }
   };
 
@@ -104,10 +112,18 @@ export const beginBudgetAttempt = async (
         }
 
         try {
-          await accounting.settle(context.teamId, id, {
+          const settled = await accounting.settle(context.teamId, id, {
             provider: provider.name,
             model: provider.model,
             ...usage,
+          });
+          emitTrace({
+            kind: "budget",
+            reservationId: id,
+            status: "settled",
+            ...usage,
+            totalNanorupees: settled.settlement?.nanorupees.toString(),
+            pricingVersion: plan.catalog.version,
           });
           return;
         } catch {
@@ -121,6 +137,12 @@ export const beginBudgetAttempt = async (
         report("budget_uncertain_update_failed");
       }
 
+      emitTrace({
+        kind: "budget",
+        reservationId: id,
+        status: "uncertain",
+        pricingVersion: plan.catalog.version,
+      });
       report("budget_usage_uncertain");
     },
   };
