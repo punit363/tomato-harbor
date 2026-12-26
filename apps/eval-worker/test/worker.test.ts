@@ -112,3 +112,22 @@ test("worker config rejects credential-bearing origins and excessive concurrency
     });
   }
 });
+
+test("malformed dependency URLs always produce the sanitized configuration error", () => {
+  const valid = {
+    DATABASE_URL: "postgresql://synthetic@localhost/db",
+    REDIS_URL: "redis://localhost",
+    EVAL_GATEWAY_ORIGIN: "https://gateway.example.test",
+  };
+
+  for (const field of ["DATABASE_URL", "REDIS_URL", "EVAL_GATEWAY_ORIGIN"]) {
+    assert.throws(
+      () =>
+        readEvaluationConfig({
+          ...valid,
+          [field]: "malformed private connection value",
+        }),
+      { message: "Evaluation worker configuration is invalid" },
+    );
+  }
+});

@@ -1,17 +1,31 @@
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
 
+const parseUrl = (raw: string) => {
+  try {
+    return new URL(raw);
+  } catch {
+    return undefined;
+  }
+};
+
 const dependency = (protocols: string[]) =>
   z.url().refine((raw) => {
-    const url = new URL(raw);
-    return protocols.includes(url.protocol) && !!url.hostname;
+    const url = parseUrl(raw);
+
+    return (
+      url !== undefined && protocols.includes(url.protocol) && !!url.hostname
+    );
   });
+
 const schema = z.object({
   DATABASE_URL: dependency(["postgres:", "postgresql:"]),
   REDIS_URL: dependency(["redis:", "rediss:"]),
   EVAL_GATEWAY_ORIGIN: dependency(["http:", "https:"]).refine((raw) => {
-    const url = new URL(raw);
+    const url = parseUrl(raw);
+
     return (
+      url !== undefined &&
       !url.username &&
       !url.password &&
       !url.search &&
