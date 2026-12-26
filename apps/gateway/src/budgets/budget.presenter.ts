@@ -27,5 +27,5 @@ export const presentBudget = (view: BudgetView) => ({
         ? null
         : formatUnits(view.available.nanorupees),
   },
-  inference_enforced: false,
+  inference_enforced: true,
 });

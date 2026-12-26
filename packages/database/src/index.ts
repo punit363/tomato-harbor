@@ -43,6 +43,7 @@ export {
   type BudgetStore,
   type BudgetLimits,
   type BudgetAmounts,
+  type BudgetActual,
   type BudgetView,
   type ReservationInput,
   type ReservationView,

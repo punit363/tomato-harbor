@@ -99,3 +99,40 @@ verify(
     await assert.rejects(f.first.db.team.delete({ where: { id: f.team.id } }));
   },
 );
+
+verify(
+  "PostgreSQL rejects malformed or contradictory confirmed usage",
+  async (t) => {
+    const f = await fixture();
+    const input = f.reservation();
+
+    t.after(() => f.cleanup());
+    await f.store.reserve(input);
+
+    for (const usage of [
+      {},
+      { inputTokens: "10", cachedInputTokens: "0", outputTokens: "2" },
+      { inputTokens: "8", cachedInputTokens: "9", outputTokens: "2" },
+      { inputTokens: null, cachedInputTokens: "0", outputTokens: "10" },
+      { inputTokens: "private", cachedInputTokens: "0", outputTokens: "10" },
+    ]) {
+      await assert.rejects(
+        f.first.db.budgetSettlement.create({
+          data: {
+            teamId: f.team.id,
+            reservationId: input.id,
+            tokens: 10n,
+            nanorupees: 1n,
+            overrun: false,
+            usage,
+          },
+        }),
+      );
+    }
+
+    assert.equal(
+      await f.first.db.budgetSettlement.count({ where: { teamId: f.team.id } }),
+      0,
+    );
+  },
+);

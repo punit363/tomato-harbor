@@ -51,7 +51,15 @@ test("settlement uses reserved prices after active pricing changes", async () =>
     },
     find: async () => reservation,
     settle: async (_team, _id, actual) => {
-      assert.deepEqual(actual, { tokens: 1100n, nanorupees: 88000000n });
+      assert.deepEqual(actual, {
+        tokens: 1100n,
+        nanorupees: 88000000n,
+        usage: {
+          inputTokens: 1000n,
+          cachedInputTokens: 200n,
+          outputTokens: 100n,
+        },
+      });
       return {
         ...reservation!,
         state: "settled",

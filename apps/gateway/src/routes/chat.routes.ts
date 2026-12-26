@@ -1,3 +1,6 @@
+import type { BudgetStore } from "@tomato/database";
+import type { PricingCatalog } from "../pricing/pricing-catalog.js";
+import type { ModelLimits } from "../budgets/execution/model-limits.js";
 import { Router } from "express";
 import type { LLMProvider } from "../providers/provider.types.js";
 import { createChatCompletion } from "../controllers/chat.controller.js";
@@ -18,13 +21,18 @@ export const createChatRouter = (
   enableEvaluationHooks = false,
   circuits: CircuitStore = unavailableCircuitStore,
   rateLimits: RateLimitStore = unavailableRateLimitStore,
+  budget: {
+    store?: BudgetStore;
+    catalog?: PricingCatalog;
+    limits?: ModelLimits;
+  } = {},
 ) => {
   const router = Router();
 
   router.post(
     "/chat/completions",
     createRateLimitMiddleware(rateLimits),
-    createChatCompletion(providers, enableEvaluationHooks, circuits),
+    createChatCompletion(providers, enableEvaluationHooks, circuits, budget),
   );
 
   return router;

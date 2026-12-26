@@ -86,6 +86,11 @@ export const findReservation = async (
 
   if (!value) return undefined;
 
+  const usage = value.settlement?.usage as
+    | { inputTokens: string; cachedInputTokens: string; outputTokens: string }
+    | null
+    | undefined;
+
   return {
     teamId: value.teamId,
     id: value.id,
@@ -100,6 +105,15 @@ export const findReservation = async (
           tokens: value.settlement.tokens,
           nanorupees: value.settlement.nanorupees,
           overrun: value.settlement.overrun,
+          ...(usage
+            ? {
+                usage: {
+                  inputTokens: BigInt(usage.inputTokens),
+                  cachedInputTokens: BigInt(usage.cachedInputTokens),
+                  outputTokens: BigInt(usage.outputTokens),
+                },
+              }
+            : {}),
         }
       : null,
   };

@@ -1,3 +1,7 @@
+import type { BudgetStore } from "@tomato/database";
+import type { PricingCatalog } from "../pricing/pricing-catalog.js";
+import type { ModelLimits } from "../budgets/execution/model-limits.js";
+import { providerWithBudget } from "../budgets/execution/budget.provider.js";
 import type { RequestHandler } from "express";
 import type { ChatRequest, LLMProvider } from "../providers/provider.types.js";
 import { chatCompletionSchema } from "../validation/chat.schemas.js";
@@ -24,6 +28,11 @@ export const createChatCompletion =
     providers: readonly LLMProvider[],
     enableEvaluationHooks = false,
     circuits: CircuitStore = unavailableCircuitStore,
+    budget: {
+      store?: BudgetStore;
+      catalog?: PricingCatalog;
+      limits?: ModelLimits;
+    } = {},
   ): RequestHandler =>
   async (request, reply) => {
     const parsed = chatCompletionSchema.safeParse(request.body);
@@ -61,7 +70,11 @@ export const createChatCompletion =
     const provider = providerWithFallback(
       availableForRequest(providers, failedProvider).map((candidate) =>
         providerWithCircuit(
-          providerWithTimeouts(candidate, attemptTimeouts),
+          providerWithBudget(providerWithTimeouts(candidate, attemptTimeouts), {
+            ...budget,
+            teamId: request.identity!.teamId,
+            requestId: request.requestId,
+          }),
           circuits,
         ),
       ),

@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import {
   BudgetError,
   type BudgetAmounts,
+  type BudgetActual,
   type BudgetLimits,
   type ReservationInput,
 } from "./budget.types.js";
@@ -79,5 +80,24 @@ export const reservationFingerprint = (input: ReservationInput) => {
     return createHash("sha256").update(canonical).digest("hex");
   } catch {
     throw new BudgetError("invalid_budget");
+  }
+};
+
+export const validateActual = (actual: BudgetActual) => {
+  validateAmounts(actual);
+
+  if (actual.usage) {
+    const usage = actual.usage;
+
+    validateBudgetValue(usage.inputTokens);
+    validateBudgetValue(usage.cachedInputTokens);
+    validateBudgetValue(usage.outputTokens);
+
+    if (
+      usage.cachedInputTokens > usage.inputTokens ||
+      usage.inputTokens + usage.outputTokens !== actual.tokens
+    ) {
+      throw new BudgetError("invalid_budget");
+    }
   }
 };

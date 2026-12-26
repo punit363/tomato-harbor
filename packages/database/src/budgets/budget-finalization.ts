@@ -1,17 +1,17 @@
 import type { PrismaClient } from "../generated/prisma/client.js";
-import { BudgetError, type BudgetAmounts } from "./budget.types.js";
+import { BudgetError, type BudgetActual } from "./budget.types.js";
 import { findReservation, withBudgetTeam } from "./budget.transaction.js";
-import { validateAmounts } from "./budget.validation.js";
+import { validateActual } from "./budget.validation.js";
 
 export const settleBudget = (
   db: PrismaClient,
   teamId: string,
   id: string,
-  incoming: BudgetAmounts,
+  incoming: BudgetActual,
 ) => {
-  const actual = { ...incoming };
+  const actual = structuredClone(incoming);
 
-  validateAmounts(actual);
+  validateActual(actual);
 
   return withBudgetTeam(db, teamId, async (tx, team) => {
     const reservation = team
@@ -23,7 +23,13 @@ export const settleBudget = (
     if (reservation.settlement) {
       if (
         reservation.settlement.tokens !== actual.tokens ||
-        reservation.settlement.nanorupees !== actual.nanorupees
+        reservation.settlement.nanorupees !== actual.nanorupees ||
+        reservation.settlement.usage?.inputTokens !==
+          actual.usage?.inputTokens ||
+        reservation.settlement.usage?.cachedInputTokens !==
+          actual.usage?.cachedInputTokens ||
+        reservation.settlement.usage?.outputTokens !==
+          actual.usage?.outputTokens
       )
         throw new BudgetError("budget_idempotency_conflict");
 
@@ -38,7 +44,22 @@ export const settleBudget = (
       actual.nanorupees > reservation.nanorupees;
 
     await tx.budgetSettlement.create({
-      data: { teamId, reservationId: id, ...actual, overrun },
+      data: {
+        teamId,
+        reservationId: id,
+        tokens: actual.tokens,
+        nanorupees: actual.nanorupees,
+        overrun,
+        ...(actual.usage
+          ? {
+              usage: {
+                inputTokens: String(actual.usage.inputTokens),
+                cachedInputTokens: String(actual.usage.cachedInputTokens),
+                outputTokens: String(actual.usage.outputTokens),
+              },
+            }
+          : {}),
+      },
     });
     await tx.budgetAccount.update({
       where: {

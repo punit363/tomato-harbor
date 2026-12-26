@@ -8,6 +8,14 @@ export interface BudgetAmounts {
   nanorupees: bigint;
 }
 
+export interface BudgetActual extends BudgetAmounts {
+  usage?: {
+    inputTokens: bigint;
+    cachedInputTokens: bigint;
+    outputTokens: bigint;
+  };
+}
+
 export interface BudgetView {
   teamId: string;
   periodStart: Date;
@@ -27,7 +35,7 @@ export interface ReservationInput extends BudgetAmounts {
 export interface ReservationView extends ReservationInput {
   periodStart: Date;
   state: "reserved" | "uncertain" | "settled" | "released";
-  settlement: (BudgetAmounts & { overrun: boolean }) | null;
+  settlement: (BudgetActual & { overrun: boolean }) | null;
 }
 
 export interface BudgetStore {
@@ -41,7 +49,7 @@ export interface BudgetStore {
   settle: (
     teamId: string,
     id: string,
-    actual: BudgetAmounts,
+    actual: BudgetActual,
   ) => Promise<ReservationView>;
   release: (teamId: string, id: string) => Promise<ReservationView>;
   markUncertain: (teamId: string, id: string) => Promise<ReservationView>;

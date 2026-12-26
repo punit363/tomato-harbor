@@ -212,3 +212,36 @@ verify(
     assert.equal((await f.store.get(f.team.id))?.held.tokens, 10n);
   },
 );
+
+verify(
+  "confirmed input/cache/output usage is durable and participates in replay protection",
+  async (t) => {
+    const f = await fixture();
+    const input = f.reservation(20n, 20n);
+    const actual = {
+      tokens: 12n,
+      nanorupees: 8n,
+      usage: { inputTokens: 10n, cachedInputTokens: 2n, outputTokens: 2n },
+    };
+
+    t.after(() => f.cleanup());
+    await f.store.reserve(input);
+    await f.store.settle(f.team.id, input.id, actual);
+
+    assert.deepEqual(
+      (await f.replica.find(f.team.id, input.id))?.settlement?.usage,
+      actual.usage,
+    );
+    assert.equal(
+      (await f.replica.settle(f.team.id, input.id, actual)).state,
+      "settled",
+    );
+    await assert.rejects(
+      f.store.settle(f.team.id, input.id, {
+        ...actual,
+        usage: { ...actual.usage, cachedInputTokens: 3n },
+      }),
+      conflict,
+    );
+  },
+);
