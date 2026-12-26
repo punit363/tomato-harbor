@@ -59,6 +59,11 @@ export const createEvaluationRunsRouter = (
     evaluationRunsController("get", store, providers),
   );
   router.get(
+    "/evaluations/:runId/report",
+    evaluationRunsController("report", store, providers),
+  );
+
+  router.get(
     "/evaluations/:runId/results",
     evaluationRunsController("results", store, providers),
   );
