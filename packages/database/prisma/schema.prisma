@@ -8,6 +8,7 @@ datasource db {
   provider = "postgresql"
 }
 model Team {
+  promptTemplates PromptTemplate[]
   cacheSettings TeamCacheSettings?
   id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   name String @db.Text
@@ -163,4 +164,14 @@ model TeamCacheSettings {
   updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
   team Team @relation(fields: [teamId], references: [id], onDelete: Restrict, onUpdate: NoAction)
   @@map("team_cache_settings")
+}
+
+model PromptTemplate {
+  teamId String @map("team_id") @db.Uuid
+  name String @db.VarChar(64)
+  template String @db.Text
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  team Team @relation(fields: [teamId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  @@id([teamId, name])
+  @@map("prompt_templates")
 }

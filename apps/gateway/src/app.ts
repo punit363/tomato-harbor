@@ -1,3 +1,6 @@
+import type { PromptTemplateStore } from "@tomato/database";
+import { createPromptTemplateRouter } from "./routes/prompt-templates.routes.js";
+import { promptTemplateController } from "./controllers/prompt-templates.controller.js";
 import type { DirectoryStore } from "@tomato/database";
 import { directoryController } from "./controllers/directory.controller.js";
 import type { CacheSettingsStore } from "@tomato/database";
@@ -58,6 +61,7 @@ export const buildApp = (
   semantic?: SemanticCacheDependencies,
   cacheSettings?: CacheSettingsStore,
   directory?: DirectoryStore,
+  prompts?: PromptTemplateStore,
 ): Express => {
   const app = express();
 
@@ -81,6 +85,15 @@ export const buildApp = (
     "/api/admin/pricing",
     createPricingRouter(config.PRICING_CONFIG_JSON),
   );
+  app.use(
+    "/api/admin/teams/:teamId/prompts",
+    createPromptTemplateRouter(prompts),
+  );
+  app.post(
+    "/v1/prompts/:name/render",
+    promptTemplateController("render", prompts),
+  );
+
   app.get("/api/admin/teams", directoryController("teams", directory));
   app.get(
     "/api/admin/teams/:teamId/keys",
