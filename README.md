@@ -413,3 +413,11 @@ Optional `PRICING_CONFIG_JSON` supplies validated operator-defined provider/mode
 Authenticated administrators can read `GET /api/admin/pricing` and calculate `POST /api/admin/pricing/quote`. Unknown pricing and missing configuration return explicit errors instead of zero; an optional expected version rejects configuration drift. Model matching is exact by provider and ID. No provider request is made, and inference behavior is unchanged. See [pricing configuration, API and arithmetic](docs/pricing.md) for a clearly synthetic example and supported billing boundaries.
 
 This is a prerequisite for reservations/accounting and cheapest routing, not budget enforcement. Pricing loads at startup; operators must verify rates/FX, retain revisions and restart to change the active snapshot. Durable version/usage history, actual-usage mapping, tiered/multimodal fees and token/INR budget enforcement remain unfinished. No dependencies or database migration are added.
+
+## Team budget configuration and accounting foundation
+
+Authenticated administrators can GET/PUT `/api/admin/teams/:teamId/budget` to read or replace monthly token/INR limits. Both PUT fields are decimal strings (or null for unlimited); zero blocks new reservation-store admissions. Status exposes spent, held and available allowance in the current UTC month without floating-point monetary conversion.
+
+The database package now provides atomic team-scoped reservation, settlement, safe release and uncertain-hold operations. Transactions serialize on each team's row, preserve pricing snapshots and enforce idempotent accounting. Confirmed overrun is recorded and flagged; unknown usage retains its hold for explicit reconciliation. New additive Prisma migrations create policies, monthly accounts, reservations and settlements with invariant checks. See [budget flow, schema, API and limits](docs/budgets.md).
+
+**Live chat budget enforcement is not wired in this slice.** Status explicitly returns `inference_enforced: false`. Per-attempt provider admission, verified reservation bounds and cancellation/usage reconciliation remain upcoming work. This does not complete M3 or its contest evaluation endpoint. The existing RPM limiter remains independent.

@@ -68,6 +68,10 @@ jobs:
           bun run db:migrate
           bun run db:migrate
           bun run db:check
+      - name: PostgreSQL budget component checks
+        env:
+          BUDGET_COMPONENT_TEST_URL: postgresql://tomato:ci-only-password@localhost:5432/tomato_ci
+        run: bun run --cwd packages/database test:budgets
       - name: PostgreSQL constraints
         if: hashFiles('packages/database/verification/schema-constraints.sql') != ''
         env:

@@ -1,5 +1,5 @@
 import express, { type Express } from "express";
-import type { IdentityStore } from "@tomato/database";
+import type { BudgetStore, IdentityStore } from "@tomato/database";
 import type { GatewayConfig } from "./config.js";
 import { requestContext } from "./middleware/request-context.middleware.js";
 import { createAuthenticationMiddleware } from "./middleware/authentication.middleware.js";
@@ -33,6 +33,7 @@ export const buildApp = (
   providers: readonly LLMProvider[] = configuredProviders(config),
   circuits: CircuitStore = unavailableCircuitStore,
   rateLimits: RateLimitStore = unavailableRateLimitStore,
+  budgets?: BudgetStore,
 ): Express => {
   const app = express();
 
@@ -55,7 +56,7 @@ export const buildApp = (
     "/api/admin/pricing",
     createPricingRouter(config.PRICING_CONFIG_JSON),
   );
-  app.use("/api/admin/teams", createTeamsRouter(store));
+  app.use("/api/admin/teams", createTeamsRouter(store, budgets));
   app.use("/v1", createIdentityRouter());
   app.use(
     "/v1",

@@ -36,3 +36,14 @@ export {
   type Identity,
   type KeyMaterial,
 } from "./identity.js";
+
+export { createBudgetStore } from "./budgets/budget.store.js";
+export {
+  BudgetError,
+  type BudgetStore,
+  type BudgetLimits,
+  type BudgetAmounts,
+  type BudgetView,
+  type ReservationInput,
+  type ReservationView,
+} from "./budgets/budget.types.js";
