@@ -1,3 +1,4 @@
+import { traceContext } from "../tracing/trace.context.js";
 import { negativeCacheReason } from "./cache-admission.js";
 import { publicFaqIntent } from "./public-faq.js";
 import { randomUUID } from "node:crypto";
@@ -45,6 +46,10 @@ export const prepareSemanticCache = async (
 
   try {
     return await deadline.run(async () => {
+      const trace = traceContext.getStore();
+
+      if (trace) trace.cache = { ...trace.cache, cacheEmbeddingAttempts: 1 };
+
       const embedded = await dependencies.embeddings.embed(
         identity.text,
         deadline.signal,

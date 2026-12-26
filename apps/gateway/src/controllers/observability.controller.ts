@@ -149,6 +149,11 @@ export const showSummary = (store?: ObservabilityStore): RequestHandler =>
         traffic: "persisted_terminal_events_only",
         confirmedSpend: "budget_settlements_created_in_window",
         moneyUnit: "nanorupees",
+        cache: "persisted_terminal_events_only",
+        cacheSavings:
+          "gross_output_only_utf8_bytes_div4_current_pricing_estimate",
+        embeddingCost: "unknown_not_subtracted",
+        hitRateDenominator: "hits_plus_misses_excludes_bypass_unavailable",
       },
     });
   });

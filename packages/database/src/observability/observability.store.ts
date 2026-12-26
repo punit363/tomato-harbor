@@ -1,3 +1,5 @@
+import { cacheMetricsQuery, cacheTotalsQuery } from "./cache-metrics.js";
+import type { CacheStageMetrics, CacheTotals } from "./observability.types.js";
 import { traceEventSchema } from "@tomato/contracts";
 import { Prisma, type PrismaClient } from "../generated/prisma/client.js";
 import type {
@@ -141,7 +143,18 @@ export const createObservabilityStore = (
           SELECT ${spendColumns} FROM budget_settlements WHERE ${settlementFilter(input)}
         `);
 
-        return { traffic: traffic[0]!, confirmedSpend: spend[0]! };
+        const stages = await tx.$queryRaw<CacheStageMetrics[]>(
+          cacheMetricsQuery(input),
+        );
+        const totals = await tx.$queryRaw<CacheTotals[]>(
+          cacheTotalsQuery(input),
+        );
+
+        return {
+          traffic: traffic[0]!,
+          confirmedSpend: spend[0]!,
+          cache: { stages, totals: totals[0]! },
+        };
       });
     },
     spend: async (input) => {

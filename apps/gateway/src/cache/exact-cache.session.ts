@@ -1,3 +1,4 @@
+import { beginCacheObservation } from "./cache-observation.js";
 import { cacheSettingsViewSchema } from "@tomato/contracts";
 import type { CacheSettingsStore } from "@tomato/database";
 import { prepareSemanticCache } from "./semantic-cache.session.js";
@@ -50,6 +51,7 @@ export const prepareExactCache = async (options: {
   semantic?: SemanticCacheDependencies;
   signal: AbortSignal;
 }) => {
+  const observe = beginCacheObservation();
   const { http, reply, store, signal } = options;
   const context = traceContext.getStore();
   const primary = options.providers[0];
@@ -104,6 +106,7 @@ export const prepareExactCache = async (options: {
     parsedSettings.data.teamId !== http.identity!.teamId
   ) {
     reply.header("x-tomato-cache", "UNAVAILABLE");
+    observe("unavailable", "bypass");
 
     return bypass;
   }
@@ -192,6 +195,20 @@ export const prepareExactCache = async (options: {
         : cached === undefined
           ? "UNAVAILABLE"
           : "MISS",
+  );
+
+  observe(
+    validHit ? "hit" : cached === undefined ? "unavailable" : "miss",
+    semantic
+      ? semantic.hit
+        ? "hit"
+        : semantic.unavailable
+          ? "unavailable"
+          : "miss"
+      : "bypass",
+    validHit ?? semantic?.hit ?? undefined,
+    primary,
+    options.budget.catalog,
   );
 
   return {
