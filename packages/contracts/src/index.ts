@@ -21,3 +21,5 @@ export interface ApiErrorResponse {
     param: string | null;
   };
 }
+
+export { traceEventSchema, type TraceEvent } from "./trace-events.js";

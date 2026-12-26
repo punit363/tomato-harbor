@@ -148,7 +148,7 @@ Code follows `app.ts` → `routes/chat.routes.ts` → `controllers/chat.controll
 
 Known configured model IDs select their provider. `auto` and unknown IDs currently choose the first configured provider: OpenAI, then Gemini. This is temporary priority selection, not team-policy routing. Retryable provider failures now use bounded fallback as described below. Neither provider being configured returns 503. `/readyz` intentionally remains 503 until the remaining platform checks are implemented.
 
-The component suite includes official SDK calls to this single HTTP service using fake identity/provider dependencies, incremental streaming, tool metadata, backpressure, disconnect cancellation, and pre/post-output errors. These tests do not call real providers, Redis or PostgreSQL and do not establish live model compatibility. PII protection, prompt resolution, evaluation team creation and traces remain later features; live budgets, resilience and RPM controls are described below. Provider discovery and request-local chaos hooks are described below.
+The component suite includes official SDK calls to this single HTTP service using fake identity/provider dependencies, incremental streaming, tool metadata, backpressure, disconnect cancellation, and pre/post-output errors. These tests do not call real providers, Redis or PostgreSQL and do not establish live model compatibility. PII protection, prompt resolution, evaluation team creation and trace analytics remain later features; live budgets, resilience and RPM controls are described below. Provider discovery and request-local chaos hooks are described below.
 
 ## Provider evaluation hooks
 
@@ -426,6 +426,14 @@ The database package now provides atomic team-scoped reservation, settlement, sa
 
 The gateway emits metadata-only request, per-attempt and budget-finalization events into a bounded local buffer. A background publisher uses a dedicated instance of the existing Bun Redis client to append to `tomato:stream:traces`. Trace Redis writes are never awaited by inference or budget settlement. The strict event contract excludes prompts, responses, credentials, tool contents, URLs and raw errors; model names are hashed.
 
-The buffer retains at most 1,000 events for 30 seconds, reports overflow/expiration/failure counters, and uses approximate Redis stream retention of 100,000 entries. Retries preserve event IDs for future consumer deduplication; delivery can duplicate or drop. Authenticated `GET /api/admin/observability/producer` exposes process-local counters with no-store. No new dependencies/configuration/migrations are required. See [trace flow, privacy and delivery limits](docs/trace-producer.md).
+The buffer retains at most 1,000 events for 30 seconds, reports overflow/expiration/failure counters, and uses approximate Redis stream retention of 100,000 entries. Retries preserve event IDs for consumer deduplication; delivery can duplicate or drop. Authenticated `GET /api/admin/observability/producer` exposes process-local counters with no-store. No new dependencies/configuration/migrations are required. See [trace flow, privacy and delivery limits](docs/trace-producer.md).
 
-This is task 2.13's producer, not completed observability: consumer/PostgreSQL trace storage, analytics/dashboard, agent session correlation and provider health timelines remain separate features. Durable budget records stay independent and authoritative; Redis acknowledgment alone does not establish trace-store persistence.
+This is task 2.13's producer, not completed observability: consumer/PostgreSQL trace storage is implemented by the independent worker below; analytics/dashboard, agent session correlation and provider health timelines remain separate features. Durable budget records stay independent and authoritative; Redis acknowledgment alone does not establish trace-store persistence.
+
+## Trace consumer and PostgreSQL persistence
+
+`apps/trace-worker` independently consumes Redis trace events through a consumer group, validates the shared @tomato/contracts schema, persists events idempotently and ACKs only after commit. Abandoned pending messages are reclaimed; duplicate event IDs cannot create duplicate records, while conflicting IDs and malformed messages produce hash/ID/reason-only rejection records. No raw malformed content is stored. Team/key trace metadata now requires internal UUIDs.
+
+Apply additive migrations, configure existing DATABASE_URL/REDIS_URL and run `bun run dev:trace-worker`; provider credentials are unnecessary. Compiled startup uses `bun run --cwd apps/trace-worker start` after build. Worker failures do not add a dependency to gateway inference or budget settlement. See [worker lifecycle, persistence and recovery](docs/trace-worker.md).
+
+Delivery remains limited by upstream buffer/Redis retention, and database trace/rejection retention is not yet automated. Worker counters are process-local; query APIs, analytics/dashboard and full M7 remain unfinished. Verification separately exercises Redis transport and PostgreSQL storage rather than running a whole-system E2E flow.

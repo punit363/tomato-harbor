@@ -48,3 +48,10 @@ export {
   type ReservationInput,
   type ReservationView,
 } from "./budgets/budget.types.js";
+
+export {
+  createTraceStore,
+  type TraceStore,
+  type TraceRejectionInput,
+  type TraceRejectionReason,
+} from "./traces.js";

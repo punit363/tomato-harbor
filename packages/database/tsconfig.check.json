@@ -9,6 +9,7 @@
     "scripts/**/*.ts",
     "prisma.config.ts",
     "test/**/*.ts",
-    "verification/budgets/**/*.ts"
+    "verification/budgets/**/*.ts",
+    "verification/traces/**/*.ts"
   ]
 }
