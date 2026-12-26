@@ -87,3 +87,17 @@ export {
 } from "./prompt-templates.js";
 
 export { promptPromotionInputSchema } from "./prompt-templates.js";
+
+export {
+  getRefundEvaluationDataset,
+  evaluationVariables,
+  refundEvaluationPrompt,
+} from "./evaluations/refund-dataset.js";
+export {
+  evaluationCaseSchema,
+  evaluationDatasetSchema,
+  evaluationPredictionSchema,
+  evaluationOutputJsonSchema,
+  type EvaluationCase,
+  type EvaluationPrediction,
+} from "./evaluations/dataset.schemas.js";
