@@ -72,7 +72,9 @@ export const providerWithTrace = (provider: LLMProvider): LLMProvider => {
           );
 
           if (result.done) {
-            status = "success";
+            status = firstChunkMs === undefined ? "error" : "success";
+            if (firstChunkMs === undefined) errorCode = "provider_unavailable";
+
             break;
           }
 

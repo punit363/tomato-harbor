@@ -440,3 +440,40 @@ test("Express route casing/trailing slash and query contents cannot bypass traci
     /private@example|email=|COMPLETIONS/,
   );
 });
+
+test("empty streamed attempts are unavailable errors while existing retries/fallback recover", async (t) => {
+  const f = setup([
+    fakeProvider({
+      stream: async function* () {
+        yield* [];
+      },
+    }),
+    fakeProvider({ name: "gemini", model: "gemini-model" }),
+  ]);
+
+  t.after(() => f.client.close());
+
+  const response = await f.client.request({
+    method: "POST",
+    url: "/v1/chat/completions",
+    headers: f.headers,
+    payload: { ...chatInput, stream: true },
+  });
+  const attempts = f.events.filter((event) => event.kind === "attempt");
+
+  assert.equal(response.statusCode, 200);
+  assert.match(response.body, /\[DONE\]/);
+  assert.deepEqual(
+    attempts.map((event) => [event.provider, event.status, event.errorCode]),
+    [
+      ["openai", "error", "provider_unavailable"],
+      ["openai", "error", "provider_unavailable"],
+      ["gemini", "success", undefined],
+    ],
+  );
+  assert.equal(attempts[0]?.firstChunkMs, undefined);
+  assert.equal(
+    f.events.find((event) => event.kind === "request")?.status,
+    "success",
+  );
+});
