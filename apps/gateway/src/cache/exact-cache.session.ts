@@ -15,7 +15,8 @@ import type { ChatRequest, LLMProvider } from "../providers/provider.types.js";
 import type { createResponseAttribution } from "../routing/response-attribution.js";
 import { traceContext } from "../tracing/trace.context.js";
 import { cacheableText, eligibleExactRequest } from "./cache-eligibility.js";
-import { cacheFingerprint, exactCacheKey } from "./exact-cache-key.js";
+import { createCacheKeys } from "./cache-identity.js";
+import { resolveCachePrompt } from "./cache-prompt.js";
 import type { ExactCacheStore } from "./exact-cache.types.js";
 
 const bounded = async <T>(work: () => Promise<T>): Promise<T | undefined> => {
@@ -52,6 +53,11 @@ export const prepareExactCache = async (options: {
   const { http, reply, store, signal } = options;
   const context = traceContext.getStore();
   const primary = options.providers[0];
+  const prompt = resolveCachePrompt(
+    options.input,
+    http.get("x-tomato-prompt-id"),
+    http.get("x-tomato-prompt-version"),
+  );
   const bypass: {
     hit: ChatCompletion | null;
     save: (result: ChatCompletion) => Promise<void>;
@@ -69,7 +75,8 @@ export const prepareExactCache = async (options: {
     !options.budget.store ||
     options.stream ||
     signal.aborted ||
-    !eligibleExactRequest(options.input) ||
+    !prompt ||
+    !eligibleExactRequest({ ...options.input, messages: [prompt.question] }) ||
     context?.pii?.piiStatus !== "clean" ||
     context.topics?.topicsStatus !== "allowed" ||
     context.topics.topicsRevision === undefined ||
@@ -116,6 +123,7 @@ export const prepareExactCache = async (options: {
     );
 
     const identity = {
+      promptContext: prompt.context,
       cacheSettings: {
         revision: settings.revision,
         ttlSeconds: settings.ttlSeconds,
@@ -135,25 +143,17 @@ export const prepareExactCache = async (options: {
         pricingVersion: plan.catalog.version,
       },
     };
-    const text = options.input.messages[0]!.content as string;
+    const text = prompt.question.content as string;
+    const keys = createCacheKeys(identity);
 
-    key = exactCacheKey(identity);
+    key = keys.exactKey;
     semanticIdentity = {
       teamId: identity.teamId,
       text,
       ttlSeconds: settings.ttlSeconds,
       minSimilarity: settings.minSimilarity,
       intent: publicFaqIntent(text)!,
-      contextHash: cacheFingerprint({
-        cacheVersion: "semantic-v1",
-        eligibilityVersion: "public-faq-v1",
-        ...identity,
-        request: { ...identity.request, messages: [] },
-        execution: {
-          ...identity.execution,
-          request: { ...plan.request, messages: [] },
-        },
-      }),
+      contextHash: keys.semanticContextHash,
     };
   } catch {
     // Normal provider admission still reports invalid/unavailable budget configuration.

@@ -35,7 +35,7 @@ The six base FAQ questions are:
 
 Task 3.04 adds four reviewed paraphrases to this catalog; see [semantic caching](semantic-cache.md). Eligibility matching ignores surrounding whitespace and letter case only. It does not normalize cache identity. This is a deliberately small public-FAQ rollout, not a general classifier or a claim that all public questions are cacheable.
 
-All other text, conversations, system/developer prompts, named/extended messages, tool requests, structured-output requests, streaming and requests with a `user` field bypass. This also excludes personalized/action-taking content and redacted identifiers rather than sharing placeholder-based answers. Prompt-registry bindings are not implemented yet; future integration must preserve the resolved prompt/version context.
+All other text, conversations, unapproved system/developer prompts, named/extended messages, tool requests, structured-output requests, streaming and requests with a `user` field bypass. This also excludes personalized/action-taking content and redacted identifiers rather than sharing placeholder-based answers. Prompt-registry bindings are not implemented yet; future integration must preserve the resolved prompt/version context.
 
 Any presence of `X-Tomato-Chaos`, `X-Tomato-Eval`, `X-Tomato-Shadow`, `X-Tomato-Session-Id` or `X-Tomato-Cache` bypasses reads and writes. Use `X-Tomato-Cache: bypass` for a fresh response; evaluation/shadow workers must send their respective bypass header when implemented. Cache-Control `no-cache`, `no-store` and `max-age=0` also bypass. Valid chaos simulation still follows the existing environment flag; malformed enabled chaos is rejected before caching.
 
@@ -58,3 +58,5 @@ Unit and single-service fake-dependency tests cover exact hits, new response ide
 Semantic/pgvector reuse now follows eligible exact misses when configured; see [semantic caching](semantic-cache.md). There is no prompt registry, generalized eligibility policy, per-team cache administration UI, aggregate hit/savings metrics, global cache size quota, single-flight/stampede suppression or load benchmark. Simultaneous misses can independently call providers under existing budgets/RPM limits and the last successful write wins. Exact caching can reuse stochastic output and may remain stale until TTL or configuration invalidation; clients can bypass when freshness matters. Expand the allowlist only with appropriate context isolation and correctness evidence.
 
 Settings updates invalidate both cache namespaces without extending or reviving older entries.
+
+Task 3.06 adds [prompt-context isolation](cache-prompt-isolation.md), including paired version labels and a narrow reviewed-instruction exception to the original single-user-only admission.
