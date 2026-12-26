@@ -1,3 +1,4 @@
+import { promptVersionController } from "../controllers/prompt-versions.controller.js";
 import { Router } from "express";
 import type { PromptTemplateStore } from "@tomato/database";
 import { promptTemplateController } from "../controllers/prompt-templates.controller.js";
@@ -7,6 +8,10 @@ export const createPromptTemplateRouter = (store?: PromptTemplateStore) => {
 
   router.post("/", promptTemplateController("create", store));
   router.get("/", promptTemplateController("list", store));
+  router.post("/:name/versions", promptVersionController("create", store));
+  router.get("/:name/versions", promptVersionController("list", store));
+  router.get("/:name/versions/:version", promptVersionController("get", store));
+
   router.get("/:name", promptTemplateController("get", store));
 
   return router;

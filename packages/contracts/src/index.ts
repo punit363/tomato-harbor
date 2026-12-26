@@ -79,3 +79,9 @@ export {
   renderPrompt,
   PromptTemplateError,
 } from "./prompt-templates.js";
+
+export {
+  promptVersionSchema,
+  promptVersionPathSchema,
+  promptVersionInputSchema,
+} from "./prompt-templates.js";

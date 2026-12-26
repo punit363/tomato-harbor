@@ -1,0 +1,11 @@
+# Immutable prompt versions
+
+Task 4.02 adds numbered immutable bodies while retaining the existing template name/initial source. Existing templates are backfilled as v1 with identical source and timestamps in migrations 0025/0026. New template creation atomically inserts v1. Unversioned read/render remains v1 in this slice; promotion is task 4.03.
+
+Admin POST `/api/admin/teams/:teamId/prompts/:name/versions` accepts `{ "expectedLatestVersion": 1, "template": "New instructions: {{issue}}" }`. The active team and template are locked in a consistent order; only one concurrent author with the same expected latest version succeeds. Stale retries return 409 rather than accidentally creating another version. A successful create returns the allocated version; clients reload metadata after a conflict or uncertain response. Creating identical text with a new expected version intentionally creates another immutable version.
+
+Admin GET the versions collection lists at most 50 version numbers/timestamps, ascending with optional `after` integer cursor. GET `/:version` retrieves that source and required variables. Team POST `/v1/prompts/:name/render` accepts optional numeric `version` alongside `variables`; absent versions remain v1, missing pins return 404, invalid pins 400. Render responses identify the actual version. Team keys cannot author or inspect another team's versions.
+
+Database versions use a composite team/name/version PK and parent FK. A positive-version/source-size check and an UPDATE-rejection trigger independently prevent edits; there is no update/delete API. Trusted database maintenance may delete rows when references permit; this is not an authorization layer for privileged DB access. Initial template source is retained for legacy create/read behavior. Allocation is transactional and earlier bodies never change.
+
+Existing syntax, variable validation, output bounds and no-log/no-provider behavior remain. Explicit version rendering is a standalone text operation; no automatic chat, prompt-cache or evaluation integration is claimed. Tests cover pinned rendering, invalid/missing pins, concurrent authors, SQL update rejection, tenant/inactive scope, backfill preservation and migrations. No live providers/full-system E2E/deployment are performed.

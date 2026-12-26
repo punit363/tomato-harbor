@@ -89,3 +89,15 @@ export const renderPrompt = (template: string, values: unknown) => {
 
   return { rendered, variables: compiled.variables };
 };
+
+export const promptVersionSchema = z.number().int().min(1).max(2147483647);
+export const promptVersionPathSchema = z
+  .string()
+  .regex(/^[1-9][0-9]{0,9}$/)
+  .refine((value) => value.trim() === value)
+  .transform(Number)
+  .pipe(promptVersionSchema);
+export const promptVersionInputSchema = z.strictObject({
+  expectedLatestVersion: promptVersionSchema.max(2147483646),
+  template: z.string().min(1).max(16384),
+});

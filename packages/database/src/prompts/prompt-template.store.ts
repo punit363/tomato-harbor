@@ -5,6 +5,7 @@ import {
 } from "@tomato/contracts";
 import type { PrismaClient } from "../generated/prisma/client.js";
 import { vectorTransaction } from "../vectors/vector.persistence.js";
+import { createPromptVersionOperations } from "./prompt-version.store.js";
 
 export interface StoredPrompt {
   teamId: string;
@@ -12,7 +13,32 @@ export interface StoredPrompt {
   template: string;
   createdAt: Date;
 }
+
+export interface StoredPromptVersion extends StoredPrompt {
+  version: number;
+}
+
 export interface PromptTemplateStore {
+  addVersion?: (
+    teamId: string,
+    name: string,
+    expectedLatestVersion: number,
+    template: string,
+  ) => Promise<StoredPromptVersion | "conflict" | undefined>;
+  getVersion?: (
+    teamId: string,
+    name: string,
+    version: number,
+  ) => Promise<StoredPromptVersion | undefined>;
+  listVersions?: (
+    teamId: string,
+    name: string,
+    after?: number,
+  ) => Promise<{
+    items: { version: number; createdAt: Date }[];
+    next: number | null;
+  }>;
+
   create: (
     teamId: string,
     input: { name: string; template: string },
@@ -35,6 +61,7 @@ const teamScope = (id: string) => {
 export const createPromptTemplateStore = (
   db: PrismaClient,
 ): PromptTemplateStore => ({
+  ...createPromptVersionOperations(db),
   create: async (teamId, input) => {
     teamScope(teamId);
 
@@ -55,7 +82,11 @@ export const createPromptTemplateStore = (
         where: { teamId_name: { teamId, name: value.name } },
       });
 
-      return saved.template === value.template ? saved : "conflict";
+      if (saved.template !== value.template) return "conflict";
+
+      await tx.$executeRaw`INSERT INTO prompt_versions(team_id,name,version,template,created_at) VALUES (${teamId}::uuid, ${value.name}, 1, ${saved.template}, ${saved.createdAt}) ON CONFLICT (team_id,name,version) DO NOTHING`;
+
+      return saved;
     });
   },
   get: async (teamId, name) => {
