@@ -1,3 +1,5 @@
+import { negativeCacheReason } from "./cache-admission.js";
+import { publicFaqIntent } from "./public-faq.js";
 import { randomUUID } from "node:crypto";
 import {
   embeddingVectorSchema,
@@ -32,6 +34,12 @@ export const prepareSemanticCache = async (
     unavailable: true,
     save: async () => {},
   };
+
+  if (
+    negativeCacheReason(identity.text) ||
+    publicFaqIntent(identity.text) !== identity.intent
+  )
+    return empty;
 
   deadline.arm(1500);
 

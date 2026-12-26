@@ -5,7 +5,7 @@ import type {
   SemanticCacheDependencies,
   SemanticCacheIdentity,
 } from "./semantic-cache.types.js";
-import { publicFaqIntent } from "./public-faq.js";
+
 import { completionFromCache } from "./cache-response.js";
 import type { Request, Response } from "express";
 import type { ChatCompletion } from "openai/resources/chat/completions";
@@ -14,9 +14,9 @@ import type { BudgetExecution } from "../budgets/execution/budget-attempt.js";
 import type { ChatRequest, LLMProvider } from "../providers/provider.types.js";
 import type { createResponseAttribution } from "../routing/response-attribution.js";
 import { traceContext } from "../tracing/trace.context.js";
-import { cacheableText, eligibleExactRequest } from "./cache-eligibility.js";
+import { cacheableText } from "./cache-eligibility.js";
 import { createCacheKeys } from "./cache-identity.js";
-import { resolveCachePrompt } from "./cache-prompt.js";
+import { cacheAdmission } from "./cache-admission.js";
 import type { ExactCacheStore } from "./exact-cache.types.js";
 
 const bounded = async <T>(work: () => Promise<T>): Promise<T | undefined> => {
@@ -53,7 +53,7 @@ export const prepareExactCache = async (options: {
   const { http, reply, store, signal } = options;
   const context = traceContext.getStore();
   const primary = options.providers[0];
-  const prompt = resolveCachePrompt(
+  const admission = cacheAdmission(
     options.input,
     http.get("x-tomato-prompt-id"),
     http.get("x-tomato-prompt-version"),
@@ -75,8 +75,7 @@ export const prepareExactCache = async (options: {
     !options.budget.store ||
     options.stream ||
     signal.aborted ||
-    !prompt ||
-    !eligibleExactRequest({ ...options.input, messages: [prompt.question] }) ||
+    !admission.allowed ||
     context?.pii?.piiStatus !== "clean" ||
     context.topics?.topicsStatus !== "allowed" ||
     context.topics.topicsRevision === undefined ||
@@ -123,7 +122,7 @@ export const prepareExactCache = async (options: {
     );
 
     const identity = {
-      promptContext: prompt.context,
+      promptContext: admission.prompt.context,
       cacheSettings: {
         revision: settings.revision,
         ttlSeconds: settings.ttlSeconds,
@@ -143,7 +142,7 @@ export const prepareExactCache = async (options: {
         pricingVersion: plan.catalog.version,
       },
     };
-    const text = prompt.question.content as string;
+    const text = admission.text;
     const keys = createCacheKeys(identity);
 
     key = keys.exactKey;
@@ -152,7 +151,7 @@ export const prepareExactCache = async (options: {
       text,
       ttlSeconds: settings.ttlSeconds,
       minSimilarity: settings.minSimilarity,
-      intent: publicFaqIntent(text)!,
+      intent: admission.intent,
       contextHash: keys.semanticContextHash,
     };
   } catch {
