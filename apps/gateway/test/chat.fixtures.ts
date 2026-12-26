@@ -1,3 +1,4 @@
+import type { ExactCacheStore } from "../src/cache/exact-cache.types.js";
 import { emptyTopicStore } from "./topic-policy.fake.js";
 import type {
   ChatCompletion,
@@ -103,6 +104,8 @@ export const chatFixture = (
     latencies: async () => [],
   },
   topics: TopicPolicyStore = emptyTopicStore(),
+  cache?: ExactCacheStore,
+  teamId = "2adf1ca1-a123-4234-9123-12abcdef5678",
 ) => {
   const key = generateKey();
   const unused = async (): Promise<never> => {
@@ -112,7 +115,7 @@ export const chatFixture = (
     authenticate: async (digest) =>
       digest === key.digest
         ? {
-            teamId: "2adf1ca1-a123-4234-9123-12abcdef5678",
+            teamId,
             keyId: "3adf1ca1-a123-4234-9123-12abcdef5678",
             rpm,
           }
@@ -143,11 +146,13 @@ export const chatFixture = (
       undefined,
       routing,
       topics,
+      cache,
     ),
   );
 
   return {
     client,
+    store,
     key: key.apiKey,
     headers: { authorization: `Bearer ${key.apiKey}` },
   };

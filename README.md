@@ -491,3 +491,7 @@ No local model, dependency, service or workspace is added. This foundation is no
 The database package now exposes `createVectorStore` for scoped 768-dimensional candidate insertion, exact cosine search and removal. Team/profile scope is required; retries are idempotent and conflicting candidate reuse cannot overwrite a vector. PostgreSQL independently enforces dimensions, unit vectors, profile format and team references.
 
 Apply `0015_enable_vector`, generated `0016_embedding_candidates` and `0017_vector_invariants` before use. See [API, isolation, precision, migration and performance tradeoffs](docs/vector-storage.md). CI runs the independent `test:vectors` suite with `VECTOR_COMPONENT_TEST_URL`. This adds storage/search only; responses are not cached or served yet.
+
+### Exact response cache
+
+The gateway can reuse eligible public FAQ responses through the existing Redis deployment. Authentication, RPM and current policies still apply; cache hits make no new provider charge. See [exact-cache behavior and limitations](docs/exact-cache.md) for the initial allowlist, key isolation, bypass headers, fixed expiry and verification.

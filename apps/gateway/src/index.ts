@@ -1,3 +1,4 @@
+import { createRedisExactCache } from "./cache/redis-exact-cache.store.js";
 import { createServer } from "node:http";
 import {
   createBudgetStore,
@@ -31,6 +32,11 @@ const main = async () => {
     ? createGatewayRedis(config.REDIS_URL)
     : undefined;
 
+  // Isolate optional cache command timeouts from mandatory RPM/circuit admission.
+  const cacheRedis = config.REDIS_URL
+    ? createGatewayRedis(config.REDIS_URL)
+    : undefined;
+
   const traceRedis = config.REDIS_URL
     ? createGatewayRedis(config.REDIS_URL)
     : undefined;
@@ -47,6 +53,7 @@ const main = async () => {
     database ? createObservabilityStore(database.db) : undefined,
     database ? createRoutingStore(database.db) : undefined,
     database ? createTopicPolicyStore(database.db) : undefined,
+    cacheRedis ? createRedisExactCache(cacheRedis) : undefined,
   );
   const server = createServer({ requestTimeout: 30_000 }, app);
   let closing = false;
@@ -69,6 +76,7 @@ const main = async () => {
       traces.close();
       traceRedis?.close();
       redis?.close();
+      cacheRedis?.close();
       await database?.close();
     } catch {
       process.exitCode = 1;
@@ -101,6 +109,7 @@ const main = async () => {
     traces.close();
     traceRedis?.close();
     redis?.close();
+    cacheRedis?.close();
     await database?.close();
     throw new Error("Gateway could not listen on the configured address");
   }

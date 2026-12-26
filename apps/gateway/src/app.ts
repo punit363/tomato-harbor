@@ -1,3 +1,4 @@
+import type { ExactCacheStore } from "./cache/exact-cache.types.js";
 import express, { type Express } from "express";
 import type {
   BudgetStore,
@@ -49,6 +50,7 @@ export const buildApp = (
   observations?: ObservabilityStore,
   routing?: RoutingStore,
   topics?: TopicPolicyStore,
+  cache?: ExactCacheStore,
 ): Express => {
   const app = express();
 
@@ -91,6 +93,7 @@ export const buildApp = (
       },
       routing,
       topics,
+      cache,
     ),
   );
 
