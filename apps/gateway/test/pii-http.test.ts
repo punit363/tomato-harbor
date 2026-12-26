@@ -214,6 +214,24 @@ test("unsafe protocol and resource-limit failures happen before provider/budget 
         { role: "user", content: "[".repeat(40) + "0" + "]".repeat(40) },
       ],
     },
+    {
+      ...chatInput,
+      messages: [
+        {
+          role: "user",
+          content: '{"customer":"test\\u0040example.com","customer":"safe"}',
+        },
+      ],
+    },
+    {
+      ...chatInput,
+      messages: [
+        {
+          role: "user",
+          content: '{"orderId":9007199254740993,"email":"test@example.com"}',
+        },
+      ],
+    },
   ]) {
     const response = await f.send(payload);
 

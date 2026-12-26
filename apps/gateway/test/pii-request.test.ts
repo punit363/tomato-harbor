@@ -292,14 +292,13 @@ test("JSON parsing cannot restore a sensitive value discarded by duplicate keys"
     rejects("pii_unsafe_structure"),
   );
 
-  const result = redactRequest(
-    input('{"customer":"test@example.com","customer":"other@example.com"}'),
+  assert.throws(
+    () =>
+      redactRequest(
+        input('{"customer":"test@example.com","customer":"other@example.com"}'),
+      ),
+    rejects("pii_unsafe_structure"),
   );
-
-  assert.deepEqual(JSON.parse(String(result.request.messages[0]?.content)), {
-    customer: "[EMAIL]",
-  });
-  assert.doesNotMatch(JSON.stringify(result.request), /example.com/);
 });
 
 test("sensitive numeric fragments cannot bypass scanning through fractional JSON values or schema constraints", () => {

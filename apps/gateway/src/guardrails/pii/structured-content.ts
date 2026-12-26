@@ -1,3 +1,4 @@
+import { inspectJsonSource } from "./inspect-json-source.js";
 import { redactText } from "./redact-text.js";
 import {
   emptyCounts,
@@ -69,6 +70,10 @@ export const createContentRedactor = () => {
     }
 
     if (parsed) {
+      inspectJsonSource(value, (relativeDepth) =>
+        budget(depth + relativeDepth),
+      );
+
       const rawMatches = total(redactText(value).counts);
 
       if (mode === "protected" && rawMatches)
