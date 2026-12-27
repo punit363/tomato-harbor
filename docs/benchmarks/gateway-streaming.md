@@ -26,3 +26,33 @@ With 5,000 synthetic keys, PostgreSQL chose the unique digest index, the team pr
 Previously, chat authentication and each policy read had independent database exchanges. The separate topic and route reads each opened a transaction, set a local statement timeout, read a team/policy relation, and committed. The gateway now requests both policies in the parameterized authentication query, reusing its database connection and a single read snapshot. The request still validates both policies and applies the current revision. The check updates a topic policy and then revokes a key to verify the next request sees both. Admin reads, writes and budget locking retain their existing transaction semantics.
 
 Each gateway process reuses its PostgreSQL pool, Redis sockets and upstream SDK clients across requests. RPM and the circuit breaker share the mandatory Redis connection, while cache and trace publication keep separate sockets so optional timeouts cannot close the admission connection. Redis admission and actual provider spending remain separate operations. The benchmark does not attribute the remaining tail to a single subsystem; per-team budget locking and pool queue time are next candidates for measurement.
+
+## Follow-up profile by request stage
+
+The follow-up used the same synthetic providers, 10-connection PostgreSQL pool, five waves per level, and two-CPU Linux arm64 Docker VM. It alternated the run order after the Compose build finished: separate teams, shared team, shared team, separate teams. Every run completed 430 streams with both content events and `[DONE]`, for 1,720 streams with zero failures.
+
+```sh
+bun --no-env-file infrastructure/verification/release-check.ts
+BENCHMARK_DISTINCT_TEAMS=true bun --no-env-file infrastructure/verification/release-check.ts
+```
+
+| Concurrent streams | Shared-team gateway p95, two runs (ms) | Separate-team gateway p95, two runs (ms) |
+| -----------------: | -------------------------------------: | ---------------------------------------: |
+|                  1 |                              35.1–37.8 |                                40.0–43.8 |
+|                 10 |                              69.4–73.2 |                                28.5–36.3 |
+|                 25 |                              89.5–96.3 |                               54.4–113.3 |
+|                 50 |                            173.2–215.1 |                                75.4–95.0 |
+
+Each range shows the two observed run-level p95s. The separate-team control gives each stream its own team and rate-limit bucket, while using the same gateway, Redis, PostgreSQL pool, pricing and reservation flow.
+
+| Stage at 50 concurrent streams                  | Shared team p95 (ms) | Separate teams p95 (ms) |
+| ----------------------------------------------- | -------------------: | ----------------------: |
+| Authentication and policy lookup                |            21.7–26.9 |               26.6–41.5 |
+| Redis rate limiting                             |              1.3–1.5 |                 1.2–1.3 |
+| Budget reservation                              |          150.2–187.1 |               52.9–54.8 |
+| Total PostgreSQL checkout before provider start |          134.0–167.1 |               60.8–76.0 |
+| First provider chunk to first SSE write         |                  0.1 |                     0.1 |
+
+Checkout time is summed per request across pool acquisitions before the provider starts. It overlaps with the authentication and reservation measurements. The pool had up to 39 sampled waiting callers in both layouts. The stage p95s describe different samples and cannot be added together.
+
+Budget reservation is the largest measured stage for a burst on one team. The same-team row lock serializes reservations, and the longer pool checkout in that layout is consistent with transactions holding connections while waiting on shared state. This experiment does not time row-lock waits separately from the queries that run under the lock. The earlier exploratory run observed 869.2 ms shared-team gateway p95 while the Docker build was active and is reported separately from these post-build runs. Both post-build layouts still missed the 50 ms target at 50 streams.

@@ -21,7 +21,10 @@ await withDisposableStores(async ({ databaseUrl, redisUrl }) => {
     await verifyDatabasePlans(fixture);
     await verifyContest(fixture, databaseUrl, redisUrl);
     await verifyQueues(fixture, redisUrl);
-    await benchmarkStreams(fixture);
+    await benchmarkStreams(
+      fixture,
+      process.env.BENCHMARK_DISTINCT_TEAMS === "true",
+    );
   } finally {
     await fixture.close();
   }

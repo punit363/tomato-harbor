@@ -62,14 +62,22 @@ const streamOnce = async (fixture: GatewayFixture, key: string) => {
   };
 };
 
-export const benchmarkStreams = async (fixture: GatewayFixture) => {
+export const benchmarkStreams = async (
+  fixture: GatewayFixture,
+  distinctTeams = false,
+) => {
   await streamOnce(fixture, await fixture.regularKey());
 
   const measurements = [];
 
   for (const concurrency of levels) {
+    const keyCount = distinctTeams ? concurrency : 1;
     const keys = await Promise.all(
-      Array.from({ length: waves }, () => fixture.regularKey()),
+      Array.from({ length: waves }, async () =>
+        Promise.all(
+          Array.from({ length: keyCount }, () => fixture.regularKey()),
+        ),
+      ),
     );
     const results: Awaited<ReturnType<typeof streamOnce>>[] = [];
     const start = performance.now();
@@ -78,10 +86,11 @@ export const benchmarkStreams = async (fixture: GatewayFixture) => {
     fixture.calls.peak = 0;
 
     for (let wave = 0; wave < waves; wave++) {
-      // Each wave shares a team budget and an RPM bucket.
-      const waveKey = keys[wave]!;
+      const waveKeys = keys[wave]!;
       const streamed = await Promise.allSettled(
-        Array.from({ length: concurrency }, () => streamOnce(fixture, waveKey)),
+        Array.from({ length: concurrency }, (_, index) =>
+          streamOnce(fixture, waveKeys[distinctTeams ? index : 0]!),
+        ),
       );
 
       for (const result of streamed) {
@@ -92,6 +101,12 @@ export const benchmarkStreams = async (fixture: GatewayFixture) => {
         }
       }
     }
+
+    const stage = (name: keyof (typeof results)[number]["stages"]) => {
+      const values = results.flatMap((row) => row.stages[name] ?? []);
+
+      return values.length ? percentiles(values) : null;
+    };
 
     measurements.push({
       concurrency,
@@ -107,6 +122,22 @@ export const benchmarkStreams = async (fixture: GatewayFixture) => {
       providerMs: results.length
         ? percentiles(results.map((item) => item.providerMs))
         : null,
+      beforeProviderMs: results.length
+        ? percentiles(results.map((item) => item.beforeProviderMs))
+        : null,
+      forwardFirstChunkMs: results.length
+        ? percentiles(results.map((item) => item.forwardFirstChunkMs))
+        : null,
+      authenticationMs: stage("authenticationMs"),
+      rateLimitMs: stage("rateLimitMs"),
+      reservationMs: stage("reservationMs"),
+      poolCheckoutMs: results.length
+        ? percentiles(results.map((item) => item.poolCheckoutMs))
+        : null,
+      peakPoolWaitingAtAdmission: Math.max(
+        0,
+        ...results.map((item) => item.poolWaitingAtAdmission),
+      ),
       totalMs: results.length
         ? percentiles(results.map((item) => item.totalMs))
         : null,
@@ -123,6 +154,7 @@ export const benchmarkStreams = async (fixture: GatewayFixture) => {
           provider: "deterministic local",
           delayPerContentChunkMs: 120,
           waves,
+          teamLayout: distinctTeams ? "one per stream" : "shared per wave",
           measurements,
         },
       },
