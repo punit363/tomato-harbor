@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { DemoReplay } from "../components/demo/replay";
+import { StartGuestDemo } from "../components/demo/start";
 import styles from "../components/demo/demo.module.css";
 
 const Home = () => (
@@ -15,6 +16,7 @@ const Home = () => (
           See how Tomato routes around a provider outage, settles token costs,
           and uses a tool to check a customer’s refund eligibility.
         </p>
+        <StartGuestDemo />
         <div className={styles.links}>
           <a href="https://github.com/punit363/tomato-harbor">
             Source and API setup

@@ -76,6 +76,48 @@
   text-underline-offset: 0.25em;
 }
 
+.start {
+  margin-top: 0.75rem;
+  border: 1px solid #15271e;
+  border-radius: 0.55rem;
+  background: #15271e;
+  color: #f3fff5;
+  font-weight: 650;
+}
+
+.guestLayout {
+  width: min(100% - 3rem, 72rem);
+  display: grid;
+  align-items: start;
+  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+  gap: clamp(2rem, 6vw, 5rem);
+  padding-block: clamp(2.5rem, 6vw, 5rem);
+  margin-inline: auto;
+}
+
+.guestLayout h1 {
+  font-size: clamp(2.5rem, 6vw, 4.5rem);
+}
+
+.sampleTeam {
+  margin: 1.5rem 0 0;
+}
+
+.sampleTeam div {
+  padding: 0.8rem 0;
+  border-top: 1px solid #d7ddd6;
+}
+
+.sampleTeam dt {
+  color: #47544c;
+  font-size: 0.85rem;
+}
+
+.sampleTeam dd {
+  margin: 0.25rem 0 0;
+  font-weight: 650;
+}
+
 .replay {
   min-width: 0;
   overflow: hidden;
@@ -147,7 +189,8 @@
 }
 
 @media (max-width: 46rem) {
-  .layout {
+  .layout,
+  .guestLayout {
     grid-template-columns: 1fr;
   }
 }

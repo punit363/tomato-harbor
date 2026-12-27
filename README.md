@@ -40,7 +40,7 @@ curl --fail-with-body -X POST https://tomatoharbor.punitpawar.xyz/api/eval/team 
 
 Use the returned `api_key` as the bearer credential for `POST /v1/chat/completions` with `model: "auto"`. [Example requests and chaos testing](docs/contest-setup.md)
 
-The public home page lets reviewers replay a sample refund and the verified fallback trace without credentials. The [operator console](https://tomatoharbor.punitpawar.xyz/admin) opens a 30-minute session after validating the administrator key. The [live refund desk](https://tomatoharbor.punitpawar.xyz/refund) uses the synthetic **Alex** or **Sam** profile and its assigned demo access code. For a local run, set those codes through the Compose template. A hosted walkthrough uses codes shared privately by the operator.
+Click **Start judge demo** on the home page to open a 15-minute read-only guest session with a sample team, a recorded fallback trace, and a simulated refund quote. The [operator console](https://tomatoharbor.punitpawar.xyz/admin) opens a 30-minute session after validating the administrator key. The [live refund desk](https://tomatoharbor.punitpawar.xyz/refund) uses the synthetic **Alex** or **Sam** profile and its assigned demo access code. For a local run, set those codes through the Compose template. A hosted walkthrough uses codes shared privately by the operator.
 
 ## Verify without provider spend
 

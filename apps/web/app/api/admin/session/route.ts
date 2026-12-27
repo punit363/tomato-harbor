@@ -1,12 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
 import { proxyAdmin } from "../../../../lib/admin-proxy";
 import {
-  adminOrigin,
   adminSessionCookie,
   adminSessionHeaders,
   adminSessionSeconds,
   adminSessions,
 } from "../../../../lib/admin-session";
+import { resolveWebOrigin } from "../../../../lib/web-origin";
 
 const reply = (status: number, code: string) =>
   NextResponse.json(
@@ -41,7 +41,7 @@ export const GET = (request: NextRequest) =>
   );
 
 export const POST = async (request: NextRequest) => {
-  const origin = adminOrigin(request);
+  const origin = resolveWebOrigin(request);
 
   if (!origin || request.headers.get("origin") !== origin.origin)
     return reply(403, "origin_not_allowed");
@@ -78,7 +78,7 @@ export const POST = async (request: NextRequest) => {
 };
 
 export const DELETE = (request: NextRequest) => {
-  const origin = adminOrigin(request);
+  const origin = resolveWebOrigin(request);
 
   if (!origin || request.headers.get("origin") !== origin.origin)
     return reply(403, "origin_not_allowed");
