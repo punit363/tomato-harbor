@@ -1,11 +1,11 @@
 import type { NextRequest } from "next/server";
 import { proxyAdmin } from "../../../../lib/admin-proxy";
 import {
-  adminOrigin,
   adminSessionCookie,
   adminSessionHeaders,
   adminSessions,
 } from "../../../../lib/admin-session";
+import { resolveWebOrigin } from "../../../../lib/web-origin";
 
 const handler = async (
   request: NextRequest,
@@ -18,7 +18,7 @@ const handler = async (
     authorization = adminSessions.read(token) ?? null;
 
     if (authorization && request.method !== "GET") {
-      const origin = adminOrigin(request);
+      const origin = resolveWebOrigin(request);
 
       if (!origin || request.headers.get("origin") !== origin.origin)
         return Response.json(
