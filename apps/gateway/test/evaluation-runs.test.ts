@@ -30,6 +30,10 @@ const fixture = (create?: EvaluationApiStore["create"]) => {
       seen.push(teamId);
       return undefined;
     },
+    report: async (teamId) => {
+      seen.push(teamId);
+      return undefined;
+    },
     list: async (teamId) => {
       seen.push(teamId);
       return { items: [], next: null };
@@ -53,7 +57,7 @@ const fixture = (create?: EvaluationApiStore["create"]) => {
     store,
   );
 
-  return { ...f, seen, id };
+  return { ...f, seen, id, evaluationStore: store };
 };
 
 test("authenticated run creation returns 202 and reads always receive identity tenant scope", async (t) => {
@@ -192,4 +196,54 @@ test("run inputs, configured models, authorization, conflicts and sanitized stor
 
   assert.equal(failure.statusCode, 503);
   assert.equal(failure.body.includes("private"), false);
+});
+
+test("evaluation reports enforce authentication, tenant scope and sanitized errors", async (t) => {
+  const f = fixture();
+
+  t.after(() => f.client.close());
+
+  assert.equal(
+    (await f.client.request({ url: `/v1/evaluations/${f.id}/report` }))
+      .statusCode,
+    401,
+  );
+  assert.equal(
+    (
+      await f.client.request({
+        url: `/v1/evaluations/${f.id}/report`,
+        headers: f.headers,
+      })
+    ).statusCode,
+    404,
+  );
+  assert.equal(
+    (
+      await f.client.request({
+        url: `/v1/evaluations/${f.id}/report?after=1`,
+        headers: f.headers,
+      })
+    ).statusCode,
+    400,
+  );
+  assert.equal(new Set(f.seen).size, 1);
+});
+
+test("report failures remain sanitized and do not reflect scoring data", async (t) => {
+  const f = fixture();
+
+  t.after(() => f.client.close());
+
+  f.evaluationStore.report = async () => {
+    throw new Error("private scoring record");
+  };
+
+  const response = await f.client.request({
+    url: `/v1/evaluations/${f.id}/report`,
+    headers: f.headers,
+  });
+
+  assert.equal(response.statusCode, 503);
+  assert.equal(response.body.includes("private"), false);
+  assert.equal(response.headers["cache-control"], "no-store");
 });

@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import {
   compilePrompt,
+  scoreEvaluationRun,
   renderPrompt,
   evaluationVariables,
   PromptTemplateError,
@@ -169,6 +170,44 @@ export const createEvaluationApiStore = (db: PrismaClient) => ({
         totalCases: groups.reduce((sum, group) => sum + group._count, 0),
       };
     }),
+
+  report: async (teamId: string, id: string) => {
+    const snapshot = await vectorTransaction(db, async (tx) => {
+      await tx.$executeRaw`SET TRANSACTION ISOLATION LEVEL REPEATABLE READ`;
+
+      const run = await tx.evaluationRun.findFirst({
+        where: { id, teamId, team: { active: true } },
+        select: { definition: true, status: true },
+      });
+
+      if (!run) return undefined;
+
+      const rows = await tx.evaluationCaseResult.findMany({
+        where: { runId: id, teamId },
+        orderBy: { caseIndex: "asc" },
+        take: 201,
+      });
+
+      return {
+        run,
+        rows: rows.map((row) => ({
+          ...row,
+          costNanorupees: row.costNanorupees?.toString() ?? null,
+        })),
+      };
+    });
+
+    if (!snapshot) return undefined;
+
+    return {
+      runId: id,
+      ...(await scoreEvaluationRun(
+        snapshot.run.definition,
+        snapshot.rows,
+        snapshot.run.status,
+      )),
+    };
+  },
 
   list: async (teamId: string, after?: string) =>
     vectorTransaction(db, async (tx) => {

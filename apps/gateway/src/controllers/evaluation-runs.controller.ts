@@ -13,7 +13,7 @@ const cursor = z
 
 export const evaluationRunsController =
   (
-    operation: "create" | "get" | "list" | "results",
+    operation: "create" | "get" | "list" | "results" | "report",
     store: EvaluationApiStore | undefined,
     providers: readonly LLMProvider[],
   ): RequestHandler =>
@@ -34,7 +34,9 @@ export const evaluationRunsController =
     if (
       !id.success ||
       !query.success ||
-      ((operation === "get" || operation === "create") &&
+      ((operation === "get" ||
+        operation === "create" ||
+        operation === "report") &&
         Object.keys(request.query).length) ||
       (body && !body.success)
     ) {
@@ -110,13 +112,15 @@ export const evaluationRunsController =
       }
 
       const result =
-        operation === "get"
-          ? await store.get(teamId, id.data!)
-          : await store.results(
-              teamId,
-              id.data!,
-              query.data.after as number | undefined,
-            );
+        operation === "report"
+          ? await store.report(teamId, id.data!)
+          : operation === "get"
+            ? await store.get(teamId, id.data!)
+            : await store.results(
+                teamId,
+                id.data!,
+                query.data.after as number | undefined,
+              );
 
       if (!result) {
         reply.status(404).json({ error: { code: "evaluation_not_found" } });

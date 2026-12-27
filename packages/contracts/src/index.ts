@@ -112,3 +112,13 @@ export {
   type EvaluationResult,
   type EvaluationTarget,
 } from "./evaluations/run.schemas.js";
+
+export {
+  scoreEvaluationRun,
+  evaluationScorerVersion,
+  type EvaluationScoreReport,
+} from "./evaluations/scoring.js";
+export {
+  evaluationScoreRowSchema,
+  type EvaluationScoreRow,
+} from "./evaluations/scoring.schemas.js";
