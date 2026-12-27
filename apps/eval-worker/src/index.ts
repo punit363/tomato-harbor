@@ -34,6 +34,7 @@ const main = async () => {
         {
           origin: config.EVAL_GATEWAY_ORIGIN,
           concurrency: config.EVAL_CONCURRENCY,
+          requestIntervalMs: config.EVAL_REQUEST_INTERVAL_MS,
         },
       ),
       controller.signal,

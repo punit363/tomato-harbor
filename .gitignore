@@ -43,3 +43,6 @@ yarn-error.log*
 
 # Generated Prisma client
 packages/database/src/generated/
+
+# Private comparison receipts, runtime config and measured exports
+.comparison/

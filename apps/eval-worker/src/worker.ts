@@ -10,7 +10,7 @@ type WorkerStore = Pick<EvaluationStore, "dispatchable" | "notified"> &
 export const createEvaluationWorker = (
   store: WorkerStore,
   stream: EvaluationStream,
-  config: { origin: string; concurrency: number },
+  config: { origin: string; concurrency: number; requestIntervalMs?: number },
   run = runEvaluation,
 ) => {
   let initialized = false;

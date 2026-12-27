@@ -35,7 +35,8 @@
         "BUDGET_MODEL_LIMITS_JSON",
         "GEMINI_EMBEDDING_MODEL",
         "EVAL_GATEWAY_ORIGIN",
-        "EVAL_CONCURRENCY"
+        "EVAL_CONCURRENCY",
+        "EVAL_REQUEST_INTERVAL_MS"
       ]
     },
     "test": {

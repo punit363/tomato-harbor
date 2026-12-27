@@ -12,7 +12,7 @@ type WorkStore = Pick<
 export const runEvaluation = async (
   id: string,
   store: WorkStore,
-  config: { origin: string; concurrency: number },
+  config: { origin: string; concurrency: number; requestIntervalMs?: number },
   signal: AbortSignal,
   execute = executeEvaluationCase,
   deadlineOverride?: AbortSignal,
@@ -62,7 +62,8 @@ export const runEvaluation = async (
         // One shared start schedule caps the temporary key below 30 requests/minute.
         const wait = Math.max(0, nextStart - Date.now());
 
-        nextStart = Math.max(nextStart, Date.now()) + 2100;
+        nextStart =
+          Math.max(nextStart, Date.now()) + (config.requestIntervalMs ?? 2100);
         await sleep(wait, undefined, { signal: stop });
 
         if (stop.aborted) return;
