@@ -11,6 +11,10 @@ export const recordMessage = async (
   text: string,
   signal: AbortSignal,
 ) => {
+  if (session.conversation.remainingTurns() === 0) {
+    return { outcome: "turn_limit", session: sessionView(session) };
+  }
+
   const result = await session.conversation.send(text, signal);
 
   if (
@@ -32,24 +36,41 @@ export const recordMessage = async (
 export const confirmRefund = async (
   session: RefundSession,
   submitted: Confirmation,
+  actions: Pick<MockRefundActions, "getOrder">,
 ) => {
   const previous = session.receipts.get(submitted.proposalId);
 
-  if (previous) {
-    return sameConfirmation(submitted, previous.submitted)
-      ? { result: previous.result, replayed: true }
-      : undefined;
-  }
+  if (previous && !sameConfirmation(submitted, previous.submitted))
+    return undefined;
+
+  if (previous?.result) return { result: previous.result, replayed: true };
 
   const quote = session.refund.pendingQuote();
 
-  if (!quote || !sameConfirmation(submitted, quote)) return undefined;
+  if (!quote || !sameConfirmation(submitted, quote)) {
+    if (!previous) return undefined;
 
-  const result = await session.refund.confirmAndIssue(submitted.proposalId);
+    const order = await actions.getOrder({
+      customerId: session.customerId,
+      orderId: submitted.orderId,
+    });
 
-  session.receipts.set(submitted.proposalId, { submitted, result });
+    if (!order?.refund) return undefined;
 
-  return { result, replayed: false };
+    previous.result = {
+      ok: true,
+      data: { status: "already_refunded", refund: order.refund },
+    };
+
+    return { result: previous.result, replayed: true };
+  }
+
+  const receipt: NonNullable<typeof previous> = previous ?? { submitted };
+
+  session.receipts.set(submitted.proposalId, receipt);
+  receipt.result = await session.refund.confirmAndIssue(submitted.proposalId);
+
+  return { result: receipt.result, replayed: Boolean(previous) };
 };
 
 export const listOwnedOrders = async (

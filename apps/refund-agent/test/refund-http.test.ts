@@ -20,7 +20,10 @@ const order: OwnedMockOrder = {
   refund: null,
 };
 
-const fixture = async (t: { after: (fn: () => Promise<void>) => void }) => {
+const fixture = async (
+  t: { after: (fn: () => Promise<void>) => void },
+  { loseWriteReply = false, answerOnly = false } = {},
+) => {
   let writes = 0;
   let clock = now;
   let current = order;
@@ -36,17 +39,23 @@ const fixture = async (t: { after: (fn: () => Promise<void>) => void }) => {
     }) => {
       assert.equal(customerId, "demo-alex");
       assert.equal(orderId, order.id);
+      if (current.refund)
+        return { status: "already_refunded", refund: current.refund };
+
       assert.ok(isStillEligible(current));
 
       writes++;
 
-      await new Promise<void>((resolve) => {
-        release = resolve;
-      });
+      if (!loseWriteReply)
+        await new Promise<void>((resolve) => {
+          release = resolve;
+        });
 
       const refund = { id: "refund-1", amountPaise, createdAt: clock };
 
       current = { ...current, refund };
+
+      if (loseWriteReply) throw new Error("lost confirmation response");
 
       return { status: "issued", refund };
     },
@@ -56,7 +65,7 @@ const fixture = async (t: { after: (fn: () => Promise<void>) => void }) => {
     }),
   };
   const gateway: AgentGateway = async ({ messages }) => {
-    if (messages.at(-1)?.role === "tool") {
+    if (answerOnly || messages.at(-1)?.role === "tool") {
       return {
         ok: true,
         turn: {
@@ -245,4 +254,50 @@ test("exact quote confirmation rejects another customer, serializes concurrent s
   assert.equal(replay.replayed, true);
   assert.deepEqual(original.result, replay.result);
   assert.equal(f.writes(), 1);
+});
+
+test("an uncertain write can be retried without issuing a second refund", async (t) => {
+  const f = await fixture(t, { loseWriteReply: true });
+  const alex = await f.signIn("demo-alex");
+  const chat = await (
+    await f.call("messages", "POST", { message: "My wrap was missing" }, alex)
+  ).json();
+  const { proposalId, orderId, refundPaise } = chat.session.quote;
+  const approval = { proposalId, orderId, refundPaise };
+
+  assert.equal((await f.call("confirm", "POST", approval, alex)).status, 503);
+
+  const recovered = await f.call("confirm", "POST", approval, alex);
+  const outcome = await recovered.json();
+
+  assert.equal(recovered.status, 200);
+  assert.equal(outcome.replayed, true);
+  assert.equal(outcome.result.data.status, "already_refunded");
+  assert.equal(outcome.result.data.refund.id, "refund-1");
+  assert.equal(f.writes(), 1);
+});
+
+test("exhausted sessions never store additional submitted messages", async (t) => {
+  const f = await fixture(t, { answerOnly: true });
+  const alex = await f.signIn("demo-alex");
+
+  for (let index = 0; index < 8; index++) {
+    const response = await f.call(
+      "messages",
+      "POST",
+      { message: "Help with my order" },
+      alex,
+    );
+
+    assert.equal((await response.json()).outcome, "answered");
+  }
+
+  for (let index = 0; index < 4; index++) {
+    const response = await (
+      await f.call("messages", "POST", { message: "Unaccepted message" }, alex)
+    ).json();
+
+    assert.equal(response.outcome, "turn_limit");
+    assert.equal(response.session.messages.length, 16);
+  }
 });

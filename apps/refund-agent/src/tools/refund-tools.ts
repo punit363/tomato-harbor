@@ -204,19 +204,26 @@ export const createRefundTools = ({
       proposal && clock().getTime() < proposal.expiresAt
         ? publicQuote(proposal)
         : null,
-    confirmAndIssue: (id: string) => {
+    confirmAndIssue: async (id: string) => {
       if (
         !proposal ||
         proposal.id !== id ||
         clock().getTime() >= proposal.expiresAt
       ) {
-        return Promise.resolve(toolError("confirmation_required"));
+        return toolError("confirmation_required");
       }
 
-      confirmed = proposal;
+      const approved = proposal;
+
+      confirmed = approved;
       proposal = undefined;
 
-      return issueTool.run({ proposalId: id });
+      try {
+        return await issueTool.run({ proposalId: id });
+      } catch (error) {
+        proposal ??= approved;
+        throw error;
+      }
     },
   };
 };

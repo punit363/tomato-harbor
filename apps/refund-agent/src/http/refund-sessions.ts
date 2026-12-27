@@ -17,7 +17,7 @@ export type Confirmation = {
   orderId: string;
   refundPaise: number;
 };
-type Receipt = { submitted: Confirmation; result: AgentToolResult };
+type Receipt = { submitted: Confirmation; result?: AgentToolResult };
 
 const digest = (value: string) => createHash("sha256").update(value).digest();
 

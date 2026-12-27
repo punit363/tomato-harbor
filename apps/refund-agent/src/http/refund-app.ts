@@ -201,7 +201,7 @@ export const createRefundApp = ({
       if (!approval.success)
         return res.status(400).json({ error: "invalid_confirmation" });
 
-      const response = await confirmRefund(session, approval.data);
+      const response = await confirmRefund(session, approval.data, actions);
 
       if (!response)
         return res.status(409).json({
