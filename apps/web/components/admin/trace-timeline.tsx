@@ -13,6 +13,7 @@ type Timeline = {
 
 const eventTitle = (event: TraceEvent) => {
   if (event.kind === "request") return "Request finished";
+
   if (event.kind === "budget") return "Budget";
 
   return event.ordinal === undefined
