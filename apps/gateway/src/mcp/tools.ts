@@ -142,6 +142,7 @@ export const invokeTool = async (
           ? midnight - day
           : midnight;
     const to = value === "yesterday" ? midnight : now.getTime();
+
     search.set("from", new Date(from).toISOString());
     search.set("to", new Date(Math.max(to, from + 1)).toISOString());
   }
