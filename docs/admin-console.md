@@ -13,3 +13,9 @@ New gateway GET `/api/admin/teams` and GET `/api/admin/teams/:teamId/keys` share
 Implementation is split by responsibility: `components/admin/console` owns scope/credential/navigation; teams, keys, settings and analytics have separate panels; action forms share busy/error/success handling; `lib/admin-proxy` owns the transport boundary. New keys stay visible until dismissal and are never persisted or logged. Dismissing/unmounting clears the one-time display; store keys before switching screens.
 
 Verification includes existing builds/types/lint, proxy allowlist/redirect/error tests, isolated gateway admin-directory tests and real-browser desktop/tablet/mobile rendering. Connected UI inspection uses intercepted synthetic responses, not live gateway/database traffic. No live cross-service E2E or deployment is claimed. Full end-to-end management verification requires permission. Prompt registry/evaluation/agent screens and rich policy form builders remain later work.
+
+## Judge walkthrough
+
+Enable the Compose `judge` profile and set fresh, separate base64url values for `JUDGE_ADMIN_API_KEY` and `JUDGE_POSTGRES_PASSWORD`. Use 32 bytes of randomness for each. Start the judge gateway with `docker compose --env-file .env.compose --profile judge up -d --wait judge-gateway`, then start or recreate web with the same environment.
+
+The guest button opens the shared dashboard at `/demo`. It reuses the operator controls and sends requests through `/demo/api` to the private judge gateway. The judge gateway runs on internal networks with separate, size-bounded ephemeral Postgres storage and no live provider credentials. Demo writes share a 60-per-minute allowance. Visitor changes are visible to other demo users until the sandbox database restarts. The public home page retains the recorded fallback and refund replay.

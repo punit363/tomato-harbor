@@ -25,25 +25,32 @@ const sections = [
 ] as const;
 type Section = (typeof sections)[number];
 
-export const AdminConsole = () => {
-  const [connected, setConnected] = useState<boolean | null>(null);
+export const AdminConsole = ({ demo = false }: { demo?: boolean }) => {
+  const [connected, setConnected] = useState<boolean | null>(
+    demo ? true : null,
+  );
   const [sessionError, setSessionError] = useState("");
   const [signingOut, setSigningOut] = useState(false);
   const [team, setTeam] = useState("");
-  const [section, setSection] = useState<Section>("Analytics");
+  const [section, setSection] = useState<Section>(demo ? "Teams" : "Analytics");
   const [generation, setGeneration] = useState(0);
   const api = useMemo(
     () =>
-      adminApi(() => {
-        setConnected(false);
-        setTeam("");
-        setSessionError("Your session ended. Sign in again to continue.");
-      }),
-    [],
+      adminApi(
+        () => {
+          setConnected(false);
+          setTeam("");
+          setSessionError("Your session ended. Sign in again to continue.");
+        },
+        demo ? "/demo/api" : "/api/admin",
+      ),
+    [demo],
   );
   const validTeam = /^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(team);
 
   useEffect(() => {
+    if (demo) return;
+
     const abort = new AbortController();
 
     void adminSessionRequest("GET", undefined, abort.signal)
@@ -59,7 +66,7 @@ export const AdminConsole = () => {
       });
 
     return () => abort.abort();
-  }, []);
+  }, [demo]);
 
   const select = (id: string) => {
     setTeam(id);
@@ -107,8 +114,8 @@ export const AdminConsole = () => {
             </button>
           ))}
         </nav>
-        <Link className="refund-demo-link" href="/refund">
-          Refund demo
+        <Link className="refund-demo-link" href={demo ? "/" : "/refund"}>
+          {demo ? "Public walkthrough" : "Refund demo"}
         </Link>
         <p className="aside-note">
           One gateway.
@@ -118,7 +125,9 @@ export const AdminConsole = () => {
       </aside>
       <main>
         <header>
-          <span>Platform operations / {section}</span>
+          <span>
+            {demo ? "Demo walkthrough" : "Platform operations"} / {section}
+          </span>
           <span>
             {connected
               ? "Signed in"
@@ -128,12 +137,31 @@ export const AdminConsole = () => {
           </span>
         </header>
         <div className="content">
+          {demo && (
+            <section className="panel" aria-label="Demo environment">
+              <h2>Demo walkthrough</h2>
+              <p>
+                You can use the dashboard controls in this shared sandbox. Its
+                data resets when the sandbox database restarts, and demo keys
+                cannot call live models. The{" "}
+                <Link href="/admin">
+                  <u>regular operator console</u>
+                </Link>{" "}
+                requires an administrator key.
+              </p>
+            </section>
+          )}
           <div className="title-row">
             <div>
               <h1>{section}</h1>
               <p>Manage the boundaries your teams build on.</p>
             </div>
-            {connected && (
+            {connected && demo && (
+              <form action="/demo/session?end=1" method="post">
+                <button type="submit">End demo session</button>
+              </form>
+            )}
+            {connected && !demo && (
               <button disabled={signingOut} onClick={() => void signOut()}>
                 {signingOut ? "Signing out…" : "Sign out"}
               </button>
@@ -142,6 +170,10 @@ export const AdminConsole = () => {
           {sessionError && <p role="alert">{sessionError}</p>}
           {connected === null ? (
             <p role="status">Checking your session…</p>
+          ) : !connected && demo ? (
+            <Link href="/demo">
+              <u>Restart demo</u>
+            </Link>
           ) : !connected ? (
             <AdminSignIn
               onSignIn={() => {

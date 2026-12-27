@@ -230,9 +230,10 @@ services:
       ]
     environment:
       GATEWAY_ADMIN_ORIGIN: http://gateway:4000
+      JUDGE_ADMIN_API_KEY: ${JUDGE_ADMIN_API_KEY:-}
       TOMATO_PUBLIC_ORIGIN: ${TOMATO_PUBLIC_ORIGIN:-https://localhost}
       REFUND_AGENT_ORIGIN: http://refund-agent:4002
-    networks: [app]
+    networks: [app, judge]
     depends_on:
       gateway:
         condition: service_healthy
@@ -247,6 +248,61 @@ services:
           "--no-env-file",
           "/app/infrastructure/docker/healthcheck.ts",
           "http://127.0.0.1:3000/",
+        ]
+
+  judge-postgres:
+    image: pgvector/pgvector:1.0.0-pg17-bookworm
+    profiles: [judge]
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: judge
+      POSTGRES_DB: judge
+      POSTGRES_PASSWORD: ${JUDGE_POSTGRES_PASSWORD:-}
+      PGDATA: /var/lib/postgresql/data/judge
+    command:
+      ["postgres", "-c", "shared_buffers=32MB", "-c", "max_connections=25"]
+    tmpfs:
+      - /var/lib/postgresql/data:size=256m
+    networks: [judge-store]
+    healthcheck:
+      test:
+        ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "judge", "-d", "judge"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+  judge-gateway:
+    <<: *app
+    profiles: [judge]
+    command:
+      [
+        "sh",
+        "-ec",
+        "cd /app/packages/database && bun --no-env-file scripts/migrate.ts && cd /app && exec bun --no-env-file apps/gateway/dist/index.js",
+      ]
+    environment:
+      DATABASE_URL: postgresql://judge:${JUDGE_POSTGRES_PASSWORD:-}@judge-postgres:5432/judge
+      ADMIN_API_KEY: ${JUDGE_ADMIN_API_KEY:-}
+      GATEWAY_HOST: 0.0.0.0
+      GATEWAY_PORT: "4000"
+      OPENAI_API_KEY: judge-placeholder
+      OPENAI_MODEL: openai-demo
+      GEMINI_API_KEY: judge-placeholder
+      GEMINI_MODEL: gemini-demo
+    networks: [judge, judge-store]
+    depends_on:
+      judge-postgres:
+        condition: service_healthy
+    healthcheck:
+      <<: *app-health
+      test:
+        [
+          "CMD",
+          "bun",
+          "--no-env-file",
+          "infrastructure/docker/healthcheck.ts",
+          "--db",
+          "http://127.0.0.1:4000/healthz",
         ]
 
   caddy:
@@ -286,6 +342,10 @@ networks:
   database:
     internal: true
   queue:
+    internal: true
+  judge:
+    internal: true
+  judge-store:
     internal: true
 
 volumes:

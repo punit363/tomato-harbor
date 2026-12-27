@@ -5,9 +5,12 @@ export type AdminApi = (
 ) => Promise<Record<string, unknown>>;
 
 export const adminApi =
-  (onUnauthorized: () => void): AdminApi =>
+  (
+    onUnauthorized: () => void,
+    base: "/api/admin" | "/demo/api" = "/api/admin",
+  ): AdminApi =>
   async (path, method = "GET", body) => {
-    const response = await fetch(`/api/admin/${path}`, {
+    const response = await fetch(`${base}/${path}`, {
       method,
       headers: { "content-type": "application/json" },
       body: body === undefined ? undefined : JSON.stringify(body),
