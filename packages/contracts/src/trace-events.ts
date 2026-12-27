@@ -62,6 +62,9 @@ const traceEventFields = z.strictObject({
     .string()
     .regex(/^[a-f0-9]{64}$/)
     .optional(),
+  experimentId: z.uuid().optional(),
+  experimentVariant: z.enum(["a", "b"]).optional(),
+  assignedProvider: z.enum(["openai", "gemini"]).optional(),
   routeAttempts: z.number().int().nonnegative().safe().optional(),
   modelHash: z
     .string()
@@ -155,9 +158,25 @@ const traceEventFields = z.strictObject({
     .optional(),
 });
 
-export const traceEventSchema = traceEventFields.refine(
-  (event) => event.sessionId === undefined || event.teamId !== undefined,
-);
+export const traceEventSchema = traceEventFields
+  .refine(
+    (event) => event.sessionId === undefined || event.teamId !== undefined,
+  )
+  .refine((event) => {
+    const fields = [
+      event.experimentId,
+      event.experimentVariant,
+      event.assignedProvider,
+    ];
+
+    return (
+      fields.every((value) => value === undefined) ||
+      (event.kind === "request" &&
+        !!event.teamId &&
+        !!event.sessionId &&
+        fields.every(Boolean))
+    );
+  });
 
 export type TraceEvent = z.infer<typeof traceEventSchema>;
 

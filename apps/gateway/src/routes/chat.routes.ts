@@ -1,3 +1,5 @@
+import type { ExperimentSettings } from "../experiments/settings.js";
+import type { ShadowPublisher } from "../experiments/shadow-queue.js";
 import { evaluationMode } from "../evaluations/evaluation-mode.middleware.js";
 import type { CacheSettingsStore } from "@tomato/database";
 import type { SemanticCacheDependencies } from "../cache/semantic-cache.types.js";
@@ -39,6 +41,8 @@ export const createChatRouter = (
   cache?: ExactCacheStore,
   semantic?: SemanticCacheDependencies,
   cacheSettings?: CacheSettingsStore,
+  experiments?: ExperimentSettings,
+  shadow?: ShadowPublisher,
 ) => {
   const router = Router();
 
@@ -56,6 +60,8 @@ export const createChatRouter = (
       cache,
       semantic,
       cacheSettings,
+      experiments,
+      shadow,
     ),
   );
 

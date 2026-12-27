@@ -1,3 +1,6 @@
+import { createShadowPublisher } from "../../apps/gateway/src/experiments/shadow-queue.js";
+import type { ExperimentSettings } from "../../apps/gateway/src/experiments/settings.js";
+import { createTraceProducer } from "../../apps/gateway/src/tracing/trace-producer.js";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { createServer } from "node:http";
 import {
@@ -5,6 +8,7 @@ import {
   createContestTeamStore,
   createDatabase,
   createIdentityStore,
+  createExperimentReports,
   createRoutingStore,
   createTopicPolicyStore,
 } from "../../packages/database/dist/index.js";
@@ -40,13 +44,19 @@ const modelLimits = rates.map(({ provider, model }) => ({
   outputTokenParameter: "max_completion_tokens",
 }));
 
-const buildConfig = (enabled: boolean) =>
+const buildConfig = (enabled: boolean, experiments?: ExperimentSettings) =>
   readConfig({
     ENABLE_EVAL_HOOKS: String(enabled),
     EVAL_MAX_TEAMS: "6",
     EVAL_TOTAL_BUDGET_INR: "0.02",
     EVAL_DEFAULT_TEAM_BUDGET_INR: "0",
     LOG_LEVEL: "silent",
+    TOMATO_EXPERIMENTS_JSON: experiments
+      ? JSON.stringify(experiments)
+      : undefined,
+    ADMIN_API_KEY: experiments
+      ? "synthetic-test-administrator-key-only"
+      : undefined,
     PRICING_CONFIG_JSON: JSON.stringify({
       label: "release-fixture",
       fx: {
@@ -56,7 +66,11 @@ const buildConfig = (enabled: boolean) =>
       },
       models: rates,
     }),
-    BUDGET_MODEL_LIMITS_JSON: JSON.stringify(modelLimits),
+    BUDGET_MODEL_LIMITS_JSON: JSON.stringify(
+      experiments
+        ? modelLimits.map((limit) => ({ ...limit, maxOutputTokens: 64 }))
+        : modelLimits,
+    ),
   });
 
 export const openFixture = async (
@@ -65,15 +79,17 @@ export const openFixture = async (
   enabled = true,
   measureStreams = false,
   legacyPolicyReads = false,
+  experiments?: ExperimentSettings,
 ) => {
   const timing = new AsyncLocalStorage<StreamProbe>();
   const streamTimings = new Map<
     string,
     { gatewayMs: number; providerMs: number }
   >();
-  const config = buildConfig(enabled);
+  const config = buildConfig(enabled, experiments);
   const db = createDatabase(databaseUrl);
   const redis = createGatewayRedis(redisUrl);
+  const traces = experiments ? createTraceProducer(redis) : undefined;
   const identity = createIdentityStore(db.db);
   const budget = createBudgetStore(db.db);
   const calls = { openai: 0, gemini: 0, active: 0, peak: 0 };
@@ -164,7 +180,7 @@ export const openFixture = async (
     createRedisCircuitStore(redis),
     createRedisRateLimitStore(redis),
     budget,
-    undefined,
+    traces,
     undefined,
     createRoutingStore(db.db),
     createTopicPolicyStore(db.db),
@@ -175,6 +191,12 @@ export const openFixture = async (
     undefined,
     undefined,
     createContestTeamStore(db.db),
+    experiments
+      ? {
+          shadow: createShadowPublisher(redis),
+          reports: createExperimentReports(db.db),
+        }
+      : undefined,
   );
   const server = createServer((request, response) => {
     if (!measureStreams || !request.headers["x-tomato-fixture-timing"]) {
@@ -232,6 +254,8 @@ export const openFixture = async (
     db: db.db,
     budget,
     identity,
+    traces,
+    adminKey: config.ADMIN_API_KEY,
     request: (
       path: string,
       options: {
@@ -240,10 +264,12 @@ export const openFixture = async (
         method?: string;
         chaos?: string;
         timing?: boolean;
+        session?: string;
       } = {},
     ) => {
       const headers: Record<string, string> = {};
 
+      if (options.session) headers["x-tomato-session-id"] = options.session;
       if (options.timing) headers["x-tomato-fixture-timing"] = "1";
       if (options.key) headers.authorization = `Bearer ${options.key}`;
       if (options.chaos)
@@ -260,13 +286,13 @@ export const openFixture = async (
         signal: AbortSignal.timeout(30_000),
       });
     },
-    regularKey: async () => {
+    regularKey: async (rpm = 120) => {
       const key = generateKey();
       const team = await identity.createTeam("Streaming fixture", {
         digest: key.digest,
         prefix: key.prefix,
         name: "Benchmark",
-        rpm: 120,
+        rpm,
       });
 
       await budget.configure(team.teamId, {
@@ -281,6 +307,8 @@ export const openFixture = async (
       await new Promise<void>((resolve, reject) => {
         server.close((error) => (error ? reject(error) : resolve()));
       });
+      await traces?.flush();
+      traces?.close();
       redis.close();
       await db.close();
     },

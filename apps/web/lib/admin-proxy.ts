@@ -19,6 +19,11 @@ const traceSearchQueries = [
 ];
 const routes = [
   { path: /^teams$/, methods: ["GET", "POST"] },
+  {
+    path: /^experiments\/(ab|shadow)$/,
+    methods: ["GET"],
+    queries: ["teamId", "experimentId", "from", "to"],
+  },
   { path: /^pricing$/, methods: ["GET"], queries: [] },
   { path: /^pricing\/quote$/, methods: ["POST"], queries: [] },
   { path: new RegExp(`^teams/${uuid}/keys$`), methods: ["GET", "POST"] },

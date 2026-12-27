@@ -80,6 +80,7 @@ services:
       GATEWAY_HOST: 0.0.0.0
       GATEWAY_PORT: "4000"
       ADMIN_API_KEY: ${ADMIN_API_KEY:-}
+      TOMATO_EXPERIMENTS_JSON: ${TOMATO_EXPERIMENTS_JSON:-}
       ENABLE_EVAL_HOOKS: ${ENABLE_EVAL_HOOKS:-false}
       EVAL_MAX_TEAMS: ${EVAL_MAX_TEAMS:-20}
       EVAL_TOTAL_BUDGET_INR: ${EVAL_TOTAL_BUDGET_INR:-0}
@@ -132,6 +133,36 @@ services:
       EVAL_CONCURRENCY: ${EVAL_CONCURRENCY:-1}
       EVAL_REQUEST_INTERVAL_MS: ${EVAL_REQUEST_INTERVAL_MS:-13000}
     networks: [database, queue]
+    depends_on:
+      <<: *store-wait
+      gateway:
+        condition: service_healthy
+    healthcheck:
+      <<: *app-health
+      test:
+        [
+          "CMD",
+          "bun",
+          "--no-env-file",
+          "infrastructure/docker/healthcheck.ts",
+          "--db",
+          "--redis",
+          "http://gateway:4000/healthz",
+        ]
+
+  shadow-worker:
+    <<: *app
+    profiles: [experiments]
+    command:
+      ["bun", "--no-env-file", "apps/gateway/dist/experiments/shadow-worker.js"]
+    environment:
+      <<: *store-env
+      TOMATO_EXPERIMENTS_JSON: ${TOMATO_EXPERIMENTS_JSON:-}
+      SHADOW_GATEWAY_ORIGIN: http://gateway:4000
+      SHADOW_TEAM_KEY: ${SHADOW_TEAM_KEY:-}
+      SHADOW_BILLING_TEAM_ID: ${SHADOW_BILLING_TEAM_ID:-}
+      SHADOW_MAX_BUDGET_INR: ${SHADOW_MAX_BUDGET_INR:-}
+    networks: [app, database, queue]
     depends_on:
       <<: *store-wait
       gateway:

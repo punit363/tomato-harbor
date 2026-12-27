@@ -328,3 +328,21 @@ model MockEscalation {
   @@unique([customerId, sessionId])
   @@map("mock_escalations")
 }
+
+model ShadowComparison {
+  requestId String @id @map("request_id") @db.Uuid
+  teamId String @map("team_id") @db.Uuid
+  experimentId String @map("experiment_id") @db.Uuid
+  intent String @db.VarChar(32)
+  primaryProvider String @map("primary_provider") @db.VarChar(16)
+  candidateProvider String @map("candidate_provider") @db.VarChar(16)
+  primaryMs Float @map("primary_ms")
+  candidateMs Float? @map("candidate_ms")
+  primaryValid Boolean @map("primary_valid")
+  candidateValid Boolean? @map("candidate_valid")
+  candidateNanorupees BigInt? @map("candidate_nanorupees")
+  status String @db.VarChar(16)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  @@index([teamId, experimentId, createdAt])
+  @@map("shadow_comparisons")
+}

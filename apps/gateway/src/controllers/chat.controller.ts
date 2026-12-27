@@ -1,3 +1,7 @@
+import { assignExperiment } from "../experiments/assignment.js";
+import type { ExperimentSettings } from "../experiments/settings.js";
+import type { ShadowPublisher } from "../experiments/shadow-queue.js";
+import { scheduleShadow } from "../experiments/shadow-sample.js";
 import type { CacheSettingsStore } from "@tomato/database";
 import type { SemanticCacheDependencies } from "../cache/semantic-cache.types.js";
 import { prepareExactCache } from "../cache/exact-cache.session.js";
@@ -52,6 +56,8 @@ export const createChatCompletion =
     cache?: ExactCacheStore,
     semantic?: SemanticCacheDependencies,
     cacheSettings?: CacheSettingsStore,
+    experiments?: ExperimentSettings,
+    shadow?: ShadowPublisher,
   ): RequestHandler =>
   async (request, reply) => {
     const parsed = chatCompletionSchema.safeParse(request.body);
@@ -149,14 +155,24 @@ export const createChatCompletion =
 
     if (cancellation.signal.aborted || reply.destroyed) return;
 
+    const assigned = assignExperiment(
+      request,
+      model,
+      selection.providers,
+      experiments?.ab ?? [],
+    );
+    const candidates = assigned?.providers ?? selection.providers;
     const attribution = createResponseAttribution(
       model,
-      selection.providers[0],
+      candidates[0],
       selection.metadata,
     );
     const context = traceContext.getStore();
 
-    if (context) context.routing = attribution.snapshot;
+    if (context) {
+      context.routing = attribution.snapshot;
+      context.experiment = assigned?.experiment;
+    }
 
     reply.once("finish", attribution.close);
     reply.once("close", attribution.close);
@@ -184,7 +200,7 @@ export const createChatCompletion =
       model,
       stream,
       input,
-      providers: selection.providers,
+      providers: candidates,
       attribution,
       budget,
       store: cache,
@@ -201,7 +217,7 @@ export const createChatCompletion =
     }
 
     const execution = createChatExecution(
-      availableForRequest(selection.providers, failedProvider),
+      availableForRequest(candidates, failedProvider),
       model,
       attribution.observer,
       circuits,
@@ -240,6 +256,7 @@ export const createChatCompletion =
     }
 
     const chat: ChatRequest = input;
+    const started = performance.now();
 
     try {
       if (stream) {
@@ -260,8 +277,21 @@ export const createChatCompletion =
           attribution.commit(reply);
           await cached.save(result);
 
-          if (!cancellation.signal.aborted && !reply.destroyed)
+          if (!cancellation.signal.aborted && !reply.destroyed) {
+            if (shadow && experiments?.shadow)
+              scheduleShadow({
+                settings: experiments.shadow,
+                publisher: shadow,
+                request,
+                reply,
+                chat,
+                response: result,
+                actualProvider: attribution.snapshot().provider,
+                primaryMs: performance.now() - started,
+              });
+
             reply.json(result);
+          }
         }
       }
     } catch (error) {

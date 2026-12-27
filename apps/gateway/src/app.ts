@@ -1,3 +1,6 @@
+import type { ShadowPublisher } from "./experiments/shadow-queue.js";
+import { createExperimentRouter } from "./experiments/report.routes.js";
+import type { ExperimentReports } from "@tomato/database";
 import {
   createAdminEvaluationReadsRouter,
   createEvaluationRunsRouter,
@@ -70,6 +73,7 @@ export const buildApp = (
   prompts?: PromptTemplateStore,
   evaluations?: EvaluationApiStore,
   contestTeams?: ContestTeamStore,
+  experiments?: { shadow?: ShadowPublisher; reports?: ExperimentReports },
 ): Express => {
   const app = express();
 
@@ -145,7 +149,14 @@ export const buildApp = (
       cache,
       semantic,
       cacheSettings,
+      config.TOMATO_EXPERIMENTS_JSON,
+      experiments?.shadow,
     ),
+  );
+
+  app.use(
+    "/api/admin/experiments",
+    createExperimentRouter(experiments?.reports),
   );
 
   app.get("/api/admin/observability/producer", (_request, reply) => {
