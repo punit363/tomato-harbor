@@ -152,6 +152,10 @@ export const executeEvaluationCase = async (
           model: input.target.model,
           stream: false,
           max_completion_tokens: input.maxOutputTokens,
+          ...(input.target.provider === "gemini" &&
+          input.target.model === "gemini-3.1-flash-lite"
+            ? { reasoning_effort: "minimal" }
+            : {}),
           messages: [
             { role: "system", content: rendered.rendered },
             {
