@@ -179,3 +179,59 @@ test("dashboard proxy preserves spend cursors and prevents evaluation writes or 
     `${upstream}/api/admin/observability/spend?afterTeamId=${teamId}`,
   ]);
 });
+
+test("trace search forwards only bounded filters and request details are read-only", async () => {
+  const id = "47775273-0e1f-4c5d-bac2-202786d560e3";
+  const upstream = "http://127.0.0.1:4000";
+  const cursor = "A".repeat(144);
+  const calls: string[] = [];
+
+  const transport = (async (url) => {
+    calls.push(String(url));
+
+    return Response.json({ items: [] });
+  }) as typeof fetch;
+
+  const proxy = async (path: string[], query = "", method = "GET") =>
+    proxyAdmin(
+      new Request(`https://local/${query}`, { headers, method }),
+      path,
+      upstream,
+      transport,
+    );
+
+  const search = "?status=error&provider=openai&limit=25&cursor=" + cursor;
+
+  assert.equal((await proxy(["traces"], search)).status, 200);
+  assert.equal((await proxy(["traces", id])).status, 200);
+  assert.equal((await proxy(["traces", id], "", "PUT")).status, 404);
+  assert.equal((await proxy(["traces", "a".repeat(36)])).status, 404);
+  assert.equal((await proxy(["traces", id], "?provider=openai")).status, 400);
+  assert.equal(
+    (await proxy(["traces"], "?provider=openai&provider=gemini")).status,
+    400,
+  );
+  assert.equal(
+    (await proxy(["traces"], "?cursor=" + "A".repeat(513))).status,
+    400,
+  );
+  assert.equal(
+    (await proxy(["observability", "summary"], "?provider=openai")).status,
+    400,
+  );
+  assert.equal(
+    (
+      await proxyAdmin(
+        new Request("https://local/"),
+        ["traces"],
+        upstream,
+        transport,
+      )
+    ).status,
+    401,
+  );
+  assert.deepEqual(calls, [
+    `${upstream}/api/admin/traces${search}`,
+    `${upstream}/api/admin/traces/${id}`,
+  ]);
+});
