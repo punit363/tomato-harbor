@@ -20,7 +20,11 @@ const escalationInput = z.strictObject({
     "insufficient_information",
   ]),
 });
-const proposalInput = z.strictObject({ proposalId: z.uuid() });
+
+// The wire format only needs the UUID format. Local parsing still checks the full UUID.
+const proposalInput = z.strictObject({
+  proposalId: z.uuid().meta({ pattern: undefined }),
+});
 
 type Proposal = {
   id: string;
