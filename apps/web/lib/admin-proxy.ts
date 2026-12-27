@@ -100,6 +100,7 @@ export const proxyAdmin = async (
   path: string[],
   upstream: string,
   transport: typeof fetch = fetch,
+  authorization = request.headers.get("authorization"),
 ) => {
   const route = path.join("/");
   const headers = { "cache-control": "no-store" };
@@ -114,7 +115,7 @@ export const proxyAdmin = async (
       { status: 404, headers },
     );
 
-  const token = request.headers.get("authorization");
+  const token = authorization;
 
   if (!token || !/^Bearer [^\s,]{32,4096}$/.test(token))
     return Response.json(

@@ -1,7 +1,11 @@
 {
   "$schema": "https://turborepo.dev/schema.json",
   "ui": "tui",
-  "globalPassThroughEnv": ["GATEWAY_ADMIN_ORIGIN", "REFUND_AGENT_ORIGIN"],
+  "globalPassThroughEnv": [
+    "GATEWAY_ADMIN_ORIGIN",
+    "REFUND_AGENT_ORIGIN",
+    "TOMATO_PUBLIC_ORIGIN"
+  ],
   "tasks": {
     "build": {
       "dependsOn": ["^build"],

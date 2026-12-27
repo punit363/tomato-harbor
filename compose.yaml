@@ -215,6 +215,7 @@ services:
 
   web:
     <<: *app
+    image: ${TOMATO_WEB_IMAGE:-${TOMATO_APP_IMAGE:-tomato-harbor-app:local}}
     working_dir: /app/apps/web
     command:
       [
@@ -229,6 +230,7 @@ services:
       ]
     environment:
       GATEWAY_ADMIN_ORIGIN: http://gateway:4000
+      TOMATO_PUBLIC_ORIGIN: ${TOMATO_PUBLIC_ORIGIN:-https://localhost}
       REFUND_AGENT_ORIGIN: http://refund-agent:4002
     networks: [app]
     depends_on:

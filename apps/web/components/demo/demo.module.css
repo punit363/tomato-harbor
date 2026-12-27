@@ -1,0 +1,153 @@
+.demo {
+  min-height: 100svh;
+  background: #f6f7f3;
+  color: #1c2420;
+}
+
+.header,
+.layout,
+.footer {
+  width: min(100% - 3rem, 72rem);
+  margin-inline: auto;
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 1.25rem 0;
+  border-bottom: 1px solid #d7ddd6;
+}
+
+.brand {
+  display: flex;
+  gap: 0.65rem;
+  align-items: center;
+  font-weight: 700;
+}
+
+.brand::before {
+  content: "";
+  width: 0.9rem;
+  height: 0.9rem;
+  border-radius: 50%;
+  background: #c73625;
+}
+
+.header a,
+.footer a {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.layout {
+  display: grid;
+  align-items: start;
+  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+  gap: clamp(2rem, 6vw, 5rem);
+  padding-block: clamp(3rem, 9vw, 7rem);
+}
+
+.intro h1 {
+  margin: 0 0 1.25rem;
+  font-size: clamp(3rem, 7vw, 5.75rem);
+  line-height: 0.95;
+  letter-spacing: -0.075em;
+}
+
+.intro p {
+  max-width: 33ch;
+  color: #47544c;
+  font-size: 1.12rem;
+  line-height: 1.6;
+}
+
+.links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem 1.25rem;
+  margin-top: 1.75rem;
+}
+
+.links a {
+  font-weight: 650;
+  text-decoration: underline;
+  text-underline-offset: 0.25em;
+}
+
+.replay {
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid #32473b;
+  border-radius: 1rem;
+  background: #15271e;
+  color: #f3fff5;
+}
+
+.switcher {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  padding: 1rem;
+  border-bottom: 1px solid #375345;
+}
+
+.switcher button {
+  border: 1px solid #7a9c88;
+  border-radius: 0.5rem;
+  background: transparent;
+  color: #effaf1;
+}
+
+.switcher button[aria-pressed="true"] {
+  border-color: #d0f0d8;
+  background: #d0f0d8;
+  color: #15271e;
+}
+
+.result {
+  padding: clamp(1.25rem, 4vw, 2rem);
+}
+
+.result h2 {
+  margin: 0.65rem 0;
+  font-size: clamp(1.55rem, 4vw, 2.25rem);
+  line-height: 1.15;
+}
+
+.result p,
+.timeline span {
+  color: #c1d6c7;
+  line-height: 1.5;
+}
+
+.result .metrics {
+  color: #d3f3d9;
+  font-size: 0.875rem;
+}
+
+.timeline {
+  display: grid;
+  gap: 1rem;
+  margin: 1.5rem 0 0;
+  padding-inline-start: 1.5rem;
+}
+
+.timeline span {
+  display: block;
+  margin-top: 0.25rem;
+  font-size: 0.9rem;
+}
+
+.footer {
+  padding: 1.2rem 0 2rem;
+  color: #47544c;
+  border-top: 1px solid #d7ddd6;
+}
+
+@media (max-width: 46rem) {
+  .layout {
+    grid-template-columns: 1fr;
+  }
+}

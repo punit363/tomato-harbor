@@ -1,7 +1,8 @@
 "use client";
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { adminApi } from "./api";
+import { AdminSignIn, adminSessionRequest } from "./sign-in";
 import { TeamsPanel } from "./teams-panel";
 import { KeysPanel } from "./keys-panel";
 import { SettingsPanel } from "./settings-panel";
@@ -25,17 +26,64 @@ const sections = [
 type Section = (typeof sections)[number];
 
 export const AdminConsole = () => {
-  const [key, setKey] = useState("");
-  const [draftKey, setDraftKey] = useState("");
+  const [connected, setConnected] = useState<boolean | null>(null);
+  const [sessionError, setSessionError] = useState("");
+  const [signingOut, setSigningOut] = useState(false);
   const [team, setTeam] = useState("");
   const [section, setSection] = useState<Section>("Analytics");
   const [generation, setGeneration] = useState(0);
-  const api = useMemo(() => adminApi(key), [key]);
+  const api = useMemo(
+    () =>
+      adminApi(() => {
+        setConnected(false);
+        setTeam("");
+        setSessionError("Your session ended. Sign in again to continue.");
+      }),
+    [],
+  );
   const validTeam = /^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(team);
+
+  useEffect(() => {
+    const abort = new AbortController();
+
+    void adminSessionRequest("GET", undefined, abort.signal)
+      .then(async (response) => {
+        if (!response.ok) throw new Error("Session check failed");
+
+        const session = await response.json();
+
+        if (!abort.signal.aborted) setConnected(session.connected === true);
+      })
+      .catch(() => {
+        if (!abort.signal.aborted) setConnected(false);
+      });
+
+    return () => abort.abort();
+  }, []);
+
   const select = (id: string) => {
     setTeam(id);
     setSection("Budgets");
     setGeneration((n) => n + 1);
+  };
+
+  const signOut = async () => {
+    setSigningOut(true);
+    setSessionError("");
+
+    try {
+      const response = await adminSessionRequest("DELETE");
+
+      if (!response.ok) throw new Error("Sign-out failed");
+
+      setConnected(false);
+      setTeam("");
+      setGeneration((n) => n + 1);
+    } catch {
+      setSessionError("Could not sign out. Try again.");
+    } finally {
+      setSigningOut(false);
+    }
   };
 
   return (
@@ -71,7 +119,13 @@ export const AdminConsole = () => {
       <main>
         <header>
           <span>Platform operations / {section}</span>
-          <span>{key ? "Admin credential loaded" : "Disconnected"}</span>
+          <span>
+            {connected
+              ? "Signed in"
+              : connected === null
+                ? "Checking session"
+                : "Signed out"}
+          </span>
         </header>
         <div className="content">
           <div className="title-row">
@@ -79,49 +133,22 @@ export const AdminConsole = () => {
               <h1>{section}</h1>
               <p>Manage the boundaries your teams build on.</p>
             </div>
-            {key && (
-              <button
-                onClick={() => {
-                  setKey("");
-                  setDraftKey("");
-                  setTeam("");
-                  setGeneration((n) => n + 1);
-                }}
-              >
-                Disconnect
+            {connected && (
+              <button disabled={signingOut} onClick={() => void signOut()}>
+                {signingOut ? "Signing out…" : "Sign out"}
               </button>
             )}
           </div>
-          {!key ? (
-            <section className="panel connect">
-              <h2>Connect to your platform</h2>
-              <p>
-                Enter the separate administrator key. It stays in this page’s
-                memory and clears on disconnect or refresh. Provider credentials
-                are never needed here.
-              </p>
-              <form
-                onSubmit={(event) => {
-                  event.preventDefault();
-                  setKey(draftKey);
-                  setDraftKey("");
-                }}
-              >
-                <label>
-                  Administrator key
-                  <input
-                    type="password"
-                    value={draftKey}
-                    onChange={(event) => setDraftKey(event.target.value)}
-                    minLength={32}
-                    maxLength={4096}
-                    required
-                    autoComplete="off"
-                  />
-                </label>
-                <button>Connect</button>
-              </form>
-            </section>
+          {sessionError && <p role="alert">{sessionError}</p>}
+          {connected === null ? (
+            <p role="status">Checking your session…</p>
+          ) : !connected ? (
+            <AdminSignIn
+              onSignIn={() => {
+                setConnected(true);
+                setSessionError("");
+              }}
+            />
           ) : (
             <div key={generation}>
               {section !== "Teams" && (
