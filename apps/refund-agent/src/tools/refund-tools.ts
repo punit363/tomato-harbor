@@ -53,6 +53,8 @@ export const createRefundTools = ({
 }) => {
   let proposal: Proposal | undefined;
   let confirmed: Proposal | undefined;
+  let escalation: { id: string; createdAt: Date } | undefined;
+
   const getOrder = (orderId: string) =>
     actions.getOrder({ orderId, customerId });
 
@@ -121,6 +123,8 @@ export const createRefundTools = ({
         return toolError("confirmation_required");
       }
 
+      confirmed = undefined;
+
       const result = await actions.issueRefund({
         orderId: approved.criteria.orderId,
         customerId,
@@ -177,9 +181,12 @@ export const createRefundTools = ({
         sessionId,
       });
 
-      return outcome.status === "order_not_found"
-        ? toolError("order_not_found")
-        : toolData(outcome);
+      if (outcome.status === "order_not_found")
+        return toolError("order_not_found");
+
+      escalation = outcome.ticket;
+
+      return toolData(outcome);
     },
   );
 
@@ -192,23 +199,31 @@ export const createRefundTools = ({
       statusTool,
       escalationTool,
     ],
+    lastEscalation: () => escalation ?? null,
     pendingQuote: () =>
       proposal && clock().getTime() < proposal.expiresAt
         ? publicQuote(proposal)
         : null,
-    confirmAndIssue: (id: string) => {
+    confirmAndIssue: async (id: string) => {
       if (
         !proposal ||
         proposal.id !== id ||
         clock().getTime() >= proposal.expiresAt
       ) {
-        return Promise.resolve(toolError("confirmation_required"));
+        return toolError("confirmation_required");
       }
 
-      confirmed = proposal;
+      const approved = proposal;
+
+      confirmed = approved;
       proposal = undefined;
 
-      return issueTool.run({ proposalId: id });
+      try {
+        return await issueTool.run({ proposalId: id });
+      } catch (error) {
+        proposal ??= approved;
+        throw error;
+      }
     },
   };
 };
