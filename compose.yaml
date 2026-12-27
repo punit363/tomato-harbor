@@ -215,6 +215,7 @@ services:
 
   web:
     <<: *app
+    image: ${TOMATO_WEB_IMAGE:-${TOMATO_APP_IMAGE:-tomato-harbor-app:local}}
     working_dir: /app/apps/web
     command:
       [
