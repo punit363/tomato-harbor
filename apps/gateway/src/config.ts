@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { experimentSettingsSchema } from "./experiments/settings.js";
 import { inrLimit } from "./budgets/budget.schemas.js";
 import { modelLimitsSchema } from "./budgets/execution/model-limits.js";
 import { parsePricingConfig } from "./pricing/pricing-catalog.js";
@@ -89,6 +90,23 @@ const envSchema = z.object({
           code: "custom",
           message: "Invalid pricing configuration",
         });
+        return z.NEVER;
+      }
+    }),
+  TOMATO_EXPERIMENTS_JSON: z
+    .string()
+    .trim()
+    .max(32768)
+    .optional()
+    .transform((value, context) => {
+      try {
+        return experimentSettingsSchema.parse(value ? JSON.parse(value) : {});
+      } catch {
+        context.addIssue({
+          code: "custom",
+          message: "Invalid experiment settings",
+        });
+
         return z.NEVER;
       }
     }),

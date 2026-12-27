@@ -76,6 +76,7 @@ export const prepareExactCache = async (options: {
     !primary ||
     !options.budget.store ||
     http.identity?.contest ||
+    context?.experiment ||
     options.stream ||
     signal.aborted ||
     !admission.allowed ||

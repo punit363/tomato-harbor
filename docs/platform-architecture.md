@@ -15,6 +15,10 @@ flowchart LR
   Gateway --> Redis[(Redis)]
   Gateway -. Trace events .-> Redis
   Redis --> TraceWorker
+  Gateway -. Shadow FAQ intent .-> Redis
+  Redis --> ShadowWorker
+  ShadowWorker -->|Pinned candidate| Gateway
+  ShadowWorker --> Postgres
   TraceWorker --> Postgres
   Postgres --> EvalWorker
   EvalWorker --> Redis
@@ -52,3 +56,5 @@ The [gateway contract](gateway-chat.md), [admin console](admin-console.md), [obs
 - **Cache boundaries.** Scope includes team, routing and prompt context, topic policy and generation settings. The semantic layer only considers reviewed FAQ intents and checks for unsafe differences. Personalized, private, streaming and tool-based requests bypass answer reuse.
 - **Growth pressure.** The local test holds 50 active streams. A hot team's budget row deliberately serializes admission. PostgreSQL queries, pool queueing, Redis command time and upstream quotas are separate bottlenecks to measure on the deployed host.
 - **Recovery.** The local Compose deployment restores volumes and restarts exited processes. A single host still shares one infrastructure failure boundary. See [Compose setup](compose-stack.md) and [release verification](release-verification.md).
+
+See [model experiments](model-experiments.md) for the opt-in A/B and shadow settings and report endpoints.

@@ -1,9 +1,11 @@
+import { createShadowPublisher } from "./experiments/shadow-queue.js";
 import { createConfiguredEmbeddings } from "./embeddings/configured-embeddings.js";
 import { startSemanticCacheCleanup } from "./cache/semantic-cache-cleanup.js";
 import { createRedisExactCache } from "./cache/redis-exact-cache.store.js";
 import { createServer } from "node:http";
 import {
   createBudgetStore,
+  createExperimentReports,
   createContestTeamStore,
   createDatabase,
   createIdentityStore,
@@ -49,6 +51,10 @@ const main = async () => {
     ? createGatewayRedis(config.REDIS_URL)
     : undefined;
   const traces = createTraceProducer(traceRedis);
+  const shadowRedis =
+    config.REDIS_URL && config.TOMATO_EXPERIMENTS_JSON.shadow
+      ? createGatewayRedis(config.REDIS_URL)
+      : undefined;
 
   const embeddings = createConfiguredEmbeddings(config);
   const semanticStore = database
@@ -80,6 +86,10 @@ const main = async () => {
     database ? createPromptTemplateStore(database.db) : undefined,
     database ? createEvaluationStore(database.db) : undefined,
     database ? createContestTeamStore(database.db) : undefined,
+    {
+      shadow: shadowRedis ? createShadowPublisher(shadowRedis) : undefined,
+      reports: database ? createExperimentReports(database.db) : undefined,
+    },
   );
   const server = createServer({ requestTimeout: 30_000 }, app);
   let closing = false;
@@ -101,6 +111,7 @@ const main = async () => {
       await traces.flush();
       traces.close();
       traceRedis?.close();
+      shadowRedis?.close();
       redis?.close();
       cacheRedis?.close();
       cleanup?.close();
@@ -135,6 +146,7 @@ const main = async () => {
   } catch {
     traces.close();
     traceRedis?.close();
+    shadowRedis?.close();
     redis?.close();
     cacheRedis?.close();
     cleanup?.close();

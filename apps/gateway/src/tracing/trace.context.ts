@@ -33,6 +33,10 @@ export interface TraceContext {
     "schemaRepairVersion" | "schemaRepairStatus" | "schemaRepairDurationMs"
   >;
   routing?: () => RoutingTraceFields;
+  experiment?: Pick<
+    TraceEvent,
+    "experimentId" | "experimentVariant" | "assignedProvider"
+  >;
   schema?: Pick<TraceEvent, "schemaValidatorVersion" | "schemaValidation">;
   topics?: Pick<
     TraceEvent,
@@ -88,6 +92,7 @@ export const emitTrace = (
       ...(fields.kind === "request"
         ? {
             ...routing,
+            ...context.experiment,
             ...context.pii,
             ...context.topics,
             ...context.schema,
