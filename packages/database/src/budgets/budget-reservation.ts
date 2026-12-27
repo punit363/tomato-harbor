@@ -12,7 +12,8 @@ export const reserveBudget = (db: PrismaClient, incoming: ReservationInput) => {
   const fingerprint = reservationFingerprint(input);
 
   return withBudgetTeam(db, input.teamId, async (tx, team) => {
-    if (!team?.active) throw new BudgetError("budget_team_unavailable");
+    if (!team?.active || team.contestExpired)
+      throw new BudgetError("budget_team_unavailable");
 
     const existing = await tx.budgetReservation.findUnique({
       where: { teamId_id: { teamId: input.teamId, id: input.id } },

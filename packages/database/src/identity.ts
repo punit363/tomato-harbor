@@ -10,6 +10,7 @@ export interface Identity {
   teamId: string;
   keyId: string;
   rpm: number | null;
+  contest?: true;
 }
 export interface IdentityStore {
   authenticate(digest: string): Promise<Identity | undefined>;
@@ -30,15 +31,19 @@ export const createIdentityStore = (db: Database): IdentityStore => {
   return {
     authenticate: async (digest) => {
       // Delegated evaluation credentials share their creator's RPM identity and expire with the lease.
-      const rows = await db.$queryRaw<Identity[]>`
+      const rows = await db.$queryRaw<
+        (Omit<Identity, "contest"> & { contest: boolean })[]
+      >`
         SELECT k.team_id AS "teamId",
           CASE WHEN r.id IS NULL THEN k.id ELSE r.creator_key_id END AS "keyId",
-          CASE WHEN r.id IS NULL THEN k.rpm ELSE LEAST(30, k.rpm, c.rpm) END AS rpm
+          CASE WHEN r.id IS NULL THEN k.rpm ELSE LEAST(30, k.rpm, c.rpm) END AS rpm,
+          t.contest_expires_at IS NOT NULL AS contest
         FROM api_keys k
         JOIN teams t ON t.id = k.team_id
         LEFT JOIN evaluation_runs r ON r.team_id = k.team_id AND r.worker_key_id = k.id
         LEFT JOIN api_keys c ON c.team_id = r.team_id AND c.id = r.creator_key_id
         WHERE k.digest = ${digest} AND k.revoked_at IS NULL AND t.active
+          AND (t.contest_expires_at IS NULL OR t.contest_expires_at > clock_timestamp())
           AND (r.id IS NULL OR (
             r.status = 'running' AND r.lease_until > clock_timestamp()
             AND r.started_at > clock_timestamp() - interval '30 minutes'
@@ -46,7 +51,11 @@ export const createIdentityStore = (db: Database): IdentityStore => {
           ))
         LIMIT 1`;
 
-      return rows[0];
+      if (!rows.length) return undefined;
+
+      const { contest, ...identity } = rows[0]!;
+
+      return contest ? { ...identity, contest: true } : identity;
     },
 
     createTeam: async (name, key) => {

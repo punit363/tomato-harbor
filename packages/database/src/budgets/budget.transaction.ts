@@ -7,6 +7,8 @@ export interface LockedTeam {
   id: string;
   active: boolean;
   period: Date;
+  contestAllocation: bigint | null;
+  contestExpired: boolean;
 }
 
 // Every mutation locks the same team row first, including policy changes.
@@ -20,6 +22,8 @@ export const withBudgetTeam = <T>(
   return db.$transaction(
     async (tx) => {
       const rows = await tx.$queryRaw<LockedTeam[]>`SELECT id, active,
+      contest_allocation_nanorupees AS "contestAllocation",
+      COALESCE(contest_expires_at <= now(), false) AS "contestExpired",
       date_trunc('month', CURRENT_TIMESTAMP AT TIME ZONE 'UTC')::date AS period
       FROM teams WHERE id = ${teamId}::uuid FOR UPDATE`;
 
@@ -42,9 +46,16 @@ export const readBudgetView = async (
       teamId_periodStart: { teamId: team.id, periodStart: team.period },
     },
   });
+  const requestedLimit = policy?.nanorupeeLimit ?? null;
+  const allocation = team.contestAllocation;
+  const nanorupees =
+    allocation !== null &&
+    (requestedLimit === null || allocation < requestedLimit)
+      ? allocation
+      : requestedLimit;
   const limits = {
     tokens: policy?.tokenLimit ?? null,
-    nanorupees: policy?.nanorupeeLimit ?? null,
+    nanorupees,
   };
   const spent = {
     tokens: account?.spentTokens ?? 0n,

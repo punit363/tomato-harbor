@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { inrLimit } from "./budgets/budget.schemas.js";
 import { modelLimitsSchema } from "./budgets/execution/model-limits.js";
 import { parsePricingConfig } from "./pricing/pricing-catalog.js";
 
@@ -25,6 +26,14 @@ const envSchema = z.object({
     .enum(["true", "false"])
     .default("false")
     .transform((value) => value === "true"),
+  EVAL_MAX_TEAMS: z
+    .string()
+    .regex(/^\d+$/)
+    .transform(Number)
+    .pipe(z.number().int().min(1).max(100))
+    .default(20),
+  EVAL_TOTAL_BUDGET_INR: inrLimit.default(0n),
+  EVAL_DEFAULT_TEAM_BUDGET_INR: inrLimit.default(0n),
   DATABASE_URL: z
     .url()
     .refine(

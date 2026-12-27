@@ -1,0 +1,225 @@
+import { createServer } from "node:http";
+import {
+  createBudgetStore,
+  createContestTeamStore,
+  createDatabase,
+  createIdentityStore,
+  createRoutingStore,
+  createTopicPolicyStore,
+} from "../../packages/database/dist/index.js";
+import { buildApp } from "../../apps/gateway/src/app.js";
+import { createRedisCircuitStore } from "../../apps/gateway/src/breaker/redis-circuit.store.js";
+import { readConfig } from "../../apps/gateway/src/config.js";
+import type { LLMProvider } from "../../apps/gateway/src/providers/provider.types.js";
+import { createRedisRateLimitStore } from "../../apps/gateway/src/rate-limits/redis-rate-limit.store.js";
+import { createGatewayRedis } from "../../apps/gateway/src/redis/redis-client.js";
+import { generateKey } from "../../apps/gateway/src/services/api-keys.service.js";
+
+const delayMs = 120;
+const rates = ["openai", "gemini"].map((provider) => ({
+  provider,
+  model: `${provider}-fixture`,
+  inputUsdPerMillion: "1",
+  cachedInputUsdPerMillion: "0.5",
+  outputUsdPerMillion: "2",
+  sourceUrl: "https://example.com/synthetic-rates",
+}));
+const modelLimits = rates.map(({ provider, model }) => ({
+  provider,
+  model,
+  billingProfile: "flat_text_tokens_v1",
+  maxInputTokens: 32,
+  maxOutputTokens: 16,
+  outputTokenParameter: "max_completion_tokens",
+}));
+
+const buildConfig = (enabled: boolean) =>
+  readConfig({
+    ENABLE_EVAL_HOOKS: String(enabled),
+    EVAL_MAX_TEAMS: "6",
+    EVAL_TOTAL_BUDGET_INR: "0.02",
+    EVAL_DEFAULT_TEAM_BUDGET_INR: "0",
+    LOG_LEVEL: "silent",
+    PRICING_CONFIG_JSON: JSON.stringify({
+      label: "release-fixture",
+      fx: {
+        usdToInr: "80",
+        asOf: "2026-12-26T00:00:00Z",
+        sourceUrl: "https://example.com/synthetic-fx",
+      },
+      models: rates,
+    }),
+    BUDGET_MODEL_LIMITS_JSON: JSON.stringify(modelLimits),
+  });
+
+export const openFixture = async (
+  databaseUrl: string,
+  redisUrl: string,
+  enabled = true,
+) => {
+  const config = buildConfig(enabled);
+  const db = createDatabase(databaseUrl);
+  const redis = createGatewayRedis(redisUrl);
+  const identity = createIdentityStore(db.db);
+  const budget = createBudgetStore(db.db);
+  const calls = { openai: 0, gemini: 0, active: 0, peak: 0 };
+  const usage = { prompt_tokens: 4, completion_tokens: 2, total_tokens: 6 };
+  const providers = (["openai", "gemini"] as const).map((name): LLMProvider => {
+    const model = `${name}-fixture`;
+
+    return {
+      name,
+      model,
+      complete: async () => {
+        calls[name] += 1;
+
+        return {
+          id: "fixture",
+          object: "chat.completion",
+          created: 1,
+          model,
+          usage,
+          choices: [
+            {
+              index: 0,
+              message: { role: "assistant", content: "Fixture", refusal: null },
+              finish_reason: "stop",
+              logprobs: null,
+            },
+          ],
+        };
+      },
+      stream: async function* (_request, signal) {
+        calls[name] += 1;
+        calls.active += 1;
+        calls.peak = Math.max(calls.peak, calls.active);
+
+        const chunk = {
+          id: "fixture",
+          object: "chat.completion.chunk" as const,
+          created: 1,
+          model,
+        };
+
+        try {
+          await Bun.sleep(delayMs);
+          signal?.throwIfAborted();
+          yield {
+            ...chunk,
+            choices: [
+              {
+                index: 0,
+                delta: { role: "assistant", content: "First" },
+                finish_reason: null,
+              },
+            ],
+          };
+
+          await Bun.sleep(delayMs);
+          signal?.throwIfAborted();
+          yield {
+            ...chunk,
+            choices: [
+              {
+                index: 0,
+                delta: { content: " second" },
+                finish_reason: "stop",
+              },
+            ],
+          };
+          yield { ...chunk, choices: [], usage };
+        } finally {
+          calls.active -= 1;
+        }
+      },
+    };
+  });
+  const app = buildApp(
+    config,
+    identity,
+    providers,
+    createRedisCircuitStore(redis),
+    createRedisRateLimitStore(redis),
+    budget,
+    undefined,
+    undefined,
+    createRoutingStore(db.db),
+    createTopicPolicyStore(db.db),
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    createContestTeamStore(db.db),
+  );
+  const server = createServer(app);
+
+  await new Promise<void>((resolve, reject) => {
+    server.once("error", reject);
+    server.listen(0, "127.0.0.1", resolve);
+  });
+
+  const port = (server.address() as { port: number }).port;
+  const origin = `http://127.0.0.1:${port}`;
+
+  return {
+    origin,
+    calls,
+    db: db.db,
+    budget,
+    identity,
+    request: (
+      path: string,
+      options: {
+        key?: string;
+        body?: unknown;
+        method?: string;
+        chaos?: string;
+      } = {},
+    ) => {
+      const headers: Record<string, string> = {};
+
+      if (options.key) headers.authorization = `Bearer ${options.key}`;
+      if (options.chaos)
+        headers["x-tomato-chaos"] = `fail-provider=${options.chaos}`;
+      if (options.body !== undefined)
+        headers["content-type"] = "application/json";
+
+      return fetch(origin + path, {
+        headers,
+        method: options.method ?? (options.body === undefined ? "GET" : "POST"),
+        body:
+          options.body === undefined ? undefined : JSON.stringify(options.body),
+        redirect: "error",
+        signal: AbortSignal.timeout(30_000),
+      });
+    },
+    regularKey: async () => {
+      const key = generateKey();
+      const team = await identity.createTeam("Streaming fixture", {
+        digest: key.digest,
+        prefix: key.prefix,
+        name: "Benchmark",
+        rpm: 120,
+      });
+
+      await budget.configure(team.teamId, {
+        tokens: null,
+        nanorupees: 5_000_000_000n,
+      });
+
+      return key.apiKey;
+    },
+    close: async () => {
+      server.closeAllConnections();
+      await new Promise<void>((resolve, reject) => {
+        server.close((error) => (error ? reject(error) : resolve()));
+      });
+      redis.close();
+      await db.close();
+    },
+  };
+};
+
+export type GatewayFixture = Awaited<ReturnType<typeof openFixture>>;

@@ -13,6 +13,8 @@ model Team {
   id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   name String @db.Text
   active Boolean @default(true)
+  contestExpiresAt DateTime? @map("contest_expires_at") @db.Timestamptz(6)
+  contestAllocationNanorupees BigInt? @map("contest_allocation_nanorupees")
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   keys ApiKey[]
   evaluationRuns EvaluationRun[]

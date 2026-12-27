@@ -14,6 +14,7 @@ import type { ExactCacheStore } from "./cache/exact-cache.types.js";
 import express, { type Express } from "express";
 import type {
   BudgetStore,
+  ContestTeamStore,
   IdentityStore,
   ObservabilityStore,
   RoutingStore,
@@ -68,6 +69,7 @@ export const buildApp = (
   directory?: DirectoryStore,
   prompts?: PromptTemplateStore,
   evaluations?: EvaluationApiStore,
+  contestTeams?: ContestTeamStore,
 ): Express => {
   const app = express();
 
@@ -84,7 +86,10 @@ export const buildApp = (
   app.use(express.json({ limit: 1_048_576 }));
 
   if (config.ENABLE_EVAL_HOOKS) {
-    app.use("/api/eval", createEvaluationRouter(providers));
+    app.use(
+      "/api/eval",
+      createEvaluationRouter(providers, config, contestTeams),
+    );
   }
 
   app.use(

@@ -63,6 +63,8 @@ curl --cacert /tmp/tomato-compose-root.crt https://localhost/healthz
 
 Use `TOMATO_PUBLIC_ORIGIN` matching the exact URL used by the browser, including any nondefault HTTPS port. Caddy's automatic HTTP redirect assumes the standard public HTTPS port. With custom host ports, open the HTTPS URL directly. Public DNS, certificate issuance, provider validation, and EC2 rollout are separate from this local workflow.
 
+For the rollout checks, spending preflight, and judging-window settings, see the [local release verification guide](release-verification.md).
+
 ## Network, storage, and startup
 
 - Caddy publishes the host ports and sends `/v1/*`, `/api/eval/*` and gateway health requests to the gateway. Pages and the same-origin admin and refund routes go through Next.js. Use the [prompt registry API](prompt-templates.md), [pricing API](pricing.md), and [trace producer status endpoint](trace-producer.md#producer-counters) through the same HTTPS origin with the administrator credential. Caddy flushes `text/event-stream` responses incrementally using its SSE handling, which preserves request cancellation.
