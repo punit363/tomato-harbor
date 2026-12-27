@@ -317,3 +317,91 @@ verify(
     );
   },
 );
+
+verify(
+  "session trace filtering keeps reused session IDs and provider attempts scoped to one team",
+  async (t) => {
+    const f = await fixture();
+    const sessionId = randomUUID();
+    const first = f.event({ sessionId });
+    const second = f.event({ sessionId });
+    const unrelated = f.event({ sessionId: randomUUID() });
+    const legacy = f.event();
+    const otherTeam = f.event({ sessionId, teamId: f.otherTeamId });
+    const otherAttempt = f.event({
+      sessionId,
+      requestId: first.requestId,
+      kind: "attempt",
+      teamId: f.otherTeamId,
+      provider: "openai",
+    });
+    const ownAttempt = f.event({
+      sessionId,
+      requestId: second.requestId,
+      kind: "attempt",
+      provider: "openai",
+    });
+
+    t.after(() => f.cleanup());
+
+    for (const event of [
+      first,
+      second,
+      unrelated,
+      legacy,
+      otherTeam,
+      otherAttempt,
+      ownAttempt,
+    ]) {
+      await f.traces.persist(event);
+    }
+
+    const page = await f.store.search({ ...f.window, sessionId, limit: 1 });
+    const next = await f.store.search({
+      ...f.window,
+      sessionId,
+      limit: 1,
+      before: page.next!,
+    });
+    const provider = await f.store.search({
+      ...f.window,
+      sessionId,
+      limit: 10,
+      provider: "openai",
+    });
+
+    assert.deepEqual(
+      new Set([...page.items, ...next.items].map((event) => event.requestId)),
+      new Set([first.requestId, second.requestId]),
+    );
+    assert.deepEqual(
+      provider.items.map((event) => event.requestId),
+      [second.requestId],
+    );
+    assert.equal(
+      (await f.store.timeline(second.requestId))?.events[0]?.sessionId,
+      sessionId,
+    );
+    assert.equal(
+      (await f.store.timeline(legacy.requestId))?.events[0]?.sessionId,
+      undefined,
+    );
+    assert.equal(
+      (
+        await f.store.search({
+          ...f.window,
+          teamId: f.otherTeamId,
+          sessionId,
+          limit: 10,
+        })
+      ).items[0]?.requestId,
+      otherTeam.requestId,
+    );
+    await assert.rejects(
+      f.store.search({ ...f.window, teamId: undefined, sessionId, limit: 10 }),
+    );
+    await assert.rejects(
+      f.traces.persist(f.event({ sessionId, teamId: undefined })),
+    );
+  },
+);

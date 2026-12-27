@@ -23,6 +23,7 @@ export interface TraceContext {
   >;
   sink: TraceSink;
   requestId: string;
+  sessionId?: string;
   identity: () => { teamId: string; keyId: string } | null;
   sequence: { value: number };
   attemptId?: string;
@@ -45,7 +46,7 @@ export const traceContext = new AsyncLocalStorage<TraceContext>();
 export const emitTrace = (
   fields: Omit<
     TraceEvent,
-    "schemaVersion" | "eventId" | "requestId" | "occurredAt"
+    "schemaVersion" | "eventId" | "requestId" | "occurredAt" | "sessionId"
   >,
 ) => {
   const context = traceContext.getStore();
@@ -76,6 +77,9 @@ export const emitTrace = (
       requestId: context.requestId,
       occurredAt: new Date().toISOString(),
       ...(identity ? { teamId: identity.teamId, keyId: identity.keyId } : {}),
+      ...(identity && context.sessionId
+        ? { sessionId: context.sessionId }
+        : {}),
       ...(context.attemptId ? { attemptId: context.attemptId } : {}),
       ...(context.attemptPurpose
         ? { attemptPurpose: context.attemptPurpose }

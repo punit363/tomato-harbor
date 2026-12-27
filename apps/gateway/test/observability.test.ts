@@ -263,3 +263,54 @@ test("default window is the preceding 24 hours and explicit bounds cannot exceed
     null,
   );
 });
+
+test("session trace search requires an administrator, a team and a normalized session UUID", async (t) => {
+  const store = fakeStore();
+  const searches: TraceSearch[] = [];
+  const teamId = randomUUID();
+  const sessionId = randomUUID();
+
+  store.search = async (input) => {
+    searches.push(input);
+    return { items: [], next: null };
+  };
+
+  const f = fixture(store);
+  const path = "/api/admin/traces";
+
+  t.after(() => f.client.close());
+
+  assert.equal(
+    (await f.request(`${path}?sessionId=${sessionId}`)).statusCode,
+    400,
+  );
+  assert.equal(
+    (await f.request(`${path}?teamId=${teamId}&sessionId=not-a-uuid`))
+      .statusCode,
+    400,
+  );
+  assert.equal(
+    (
+      await f.request(
+        `${path}?teamId=${teamId}&sessionId=${sessionId}&sessionId=${sessionId}`,
+      )
+    ).statusCode,
+    400,
+  );
+  assert.equal(
+    (await f.client.request(`${path}?teamId=${teamId}&sessionId=${sessionId}`))
+      .statusCode,
+    401,
+  );
+  assert.equal(
+    (
+      await f.request(
+        `${path}?teamId=${teamId}&sessionId=${sessionId.toUpperCase()}`,
+      )
+    ).statusCode,
+    200,
+  );
+  assert.equal(searches.length, 1);
+  assert.equal(searches[0]?.teamId, teamId);
+  assert.equal(searches[0]?.sessionId, sessionId);
+});

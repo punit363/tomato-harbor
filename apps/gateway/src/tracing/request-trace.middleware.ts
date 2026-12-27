@@ -1,4 +1,5 @@
 import type { RequestHandler } from "express";
+import { traceSessionIdSchema } from "@tomato/contracts/trace-events";
 import { emitTrace, traceContext, type TraceContext } from "./trace.context.js";
 import type { TraceSink } from "./trace.events.js";
 
@@ -15,9 +16,13 @@ export const createRequestTraceMiddleware =
     }
 
     const start = performance.now();
+    const sessionId = traceSessionIdSchema.safeParse(
+      request.headers["x-tomato-session-id"],
+    ).data;
     const context: TraceContext = {
       sink,
       requestId: request.requestId,
+      sessionId,
       identity: () => request.identity,
       sequence: { value: 0 },
     };

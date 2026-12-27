@@ -37,6 +37,12 @@ export const createObservabilityStore = (
       assertWindow(input);
       assertLimit(input.limit);
 
+      if (input.sessionId !== undefined) {
+        if (!input.teamId) throw new Error("Session search requires a team");
+
+        assertUuid(input.sessionId);
+      }
+
       if (input.before) {
         assertUuid(input.before.eventId);
 
@@ -73,6 +79,7 @@ export const createObservabilityStore = (
               ? Prisma.sql`AND EXISTS (
             SELECT 1 FROM trace_records attempt
             WHERE attempt.request_id = terminal.request_id AND attempt.kind = 'attempt'
+              ${input.sessionId ? Prisma.sql`AND attempt.team_id = ${input.teamId} AND attempt.session_id = ${input.sessionId}::uuid` : Prisma.empty}
               AND attempt.event->>'provider' = ${input.provider}
           )`
               : Prisma.empty

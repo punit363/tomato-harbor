@@ -31,13 +31,16 @@ export const assertLimit = (value: number) => {
   }
 };
 
-export const terminalRequests = (input: ObservationWindow) => Prisma.sql`
+export const terminalRequests = (
+  input: ObservationWindow & { sessionId?: string },
+) => Prisma.sql`
   WITH terminal AS (
     SELECT DISTINCT ON (request_id) request_id, event_id, occurred_at, event
     FROM trace_records
     WHERE kind = 'request'
       AND occurred_at >= ${input.from} AND occurred_at < ${input.to}
       ${input.teamId ? Prisma.sql`AND team_id = ${input.teamId}` : Prisma.empty}
+      ${input.sessionId ? Prisma.sql`AND session_id = ${input.sessionId}::uuid` : Prisma.empty}
     ORDER BY request_id, occurred_at DESC, event_id DESC
   )`;
 

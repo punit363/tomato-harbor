@@ -116,6 +116,10 @@ export const TraceTimeline = ({
     };
   }, [api, requestId, refresh]);
 
+  const sessionId = snapshot?.events.find(
+    (event) => event.sessionId,
+  )?.sessionId;
+
   return (
     <section className="panel" aria-label="Request timeline">
       <div className="trace-heading">
@@ -151,6 +155,11 @@ export const TraceTimeline = ({
           {snapshot.truncated && (
             <p role="status">
               Showing the earliest 500 events. More events exist.
+            </p>
+          )}
+          {sessionId && (
+            <p className="trace-meta">
+              Session <code>{sessionId}</code>
             </p>
           )}
           <ol className="trace-timeline">

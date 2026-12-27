@@ -48,6 +48,7 @@ export const createTraceStore = (db: PrismaClient): TraceStore => ({
               eventId: event.eventId,
               requestId: event.requestId,
               teamId: event.teamId ?? null,
+              sessionId: event.sessionId ?? null,
               kind: event.kind,
               occurredAt: new Date(event.occurredAt),
               fingerprint,

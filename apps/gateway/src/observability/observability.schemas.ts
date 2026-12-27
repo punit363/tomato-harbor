@@ -1,3 +1,4 @@
+import { traceSessionIdSchema } from "@tomato/contracts/trace-events";
 import { z } from "zod";
 
 const cursorSchema = z.strictObject({
@@ -20,8 +21,9 @@ const limit = z
   .default(50);
 
 export const windowSchema = z.strictObject(shared);
-export const searchSchema = z.strictObject({
+const traceSearchFields = z.strictObject({
   ...shared,
+  sessionId: traceSessionIdSchema.optional(),
   limit,
   status: z.enum(["success", "error", "cancelled"]).optional(),
   provider: z.enum(["openai", "gemini"]).optional(),
@@ -45,6 +47,11 @@ export const searchSchema = z.strictObject({
     })
     .optional(),
 });
+
+export const searchSchema = traceSearchFields.refine(
+  (filters) => !filters.sessionId || Boolean(filters.teamId),
+);
+
 export const spendSchema = z.strictObject({
   ...shared,
   limit,

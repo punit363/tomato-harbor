@@ -1,6 +1,10 @@
 import { z } from "zod";
 
-export const traceEventSchema = z.strictObject({
+export const traceSessionIdSchema = z
+  .uuidv4()
+  .transform((value) => value.toLowerCase());
+
+const traceEventFields = z.strictObject({
   cacheExact: z.enum(["hit", "miss", "bypass", "unavailable"]).optional(),
   cacheSemantic: z.enum(["hit", "miss", "bypass", "unavailable"]).optional(),
   cacheLookupMs: z.number().finite().min(0).max(300000).optional(),
@@ -17,6 +21,7 @@ export const traceEventSchema = z.strictObject({
   schemaVersion: z.literal(1),
   eventId: z.uuid(),
   requestId: z.uuid(),
+  sessionId: traceSessionIdSchema.optional(),
   occurredAt: z.iso.datetime(),
   kind: z.enum(["request", "attempt", "budget"]),
   teamId: z.uuid().optional(),
@@ -149,6 +154,10 @@ export const traceEventSchema = z.strictObject({
     .regex(/^pricing-v1-[a-f0-9]{64}$/)
     .optional(),
 });
+
+export const traceEventSchema = traceEventFields.refine(
+  (event) => event.sessionId === undefined || event.teamId !== undefined,
+);
 
 export type TraceEvent = z.infer<typeof traceEventSchema>;
 

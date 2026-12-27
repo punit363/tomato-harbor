@@ -7,6 +7,7 @@ export interface ObservationWindow {
 }
 
 export interface TraceSearch extends ObservationWindow {
+  sessionId?: string;
   limit: number;
   status?: "success" | "error" | "cancelled";
   provider?: "openai" | "gemini";

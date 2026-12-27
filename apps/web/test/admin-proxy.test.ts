@@ -200,7 +200,11 @@ test("trace search forwards only bounded filters and request details are read-on
       transport,
     );
 
-  const search = "?status=error&provider=openai&limit=25&cursor=" + cursor;
+  const search =
+    "?status=error&provider=openai&limit=25&sessionId=" +
+    id +
+    "&cursor=" +
+    cursor;
 
   assert.equal((await proxy(["traces"], search)).status, 200);
   assert.equal((await proxy(["traces", id])).status, 200);
