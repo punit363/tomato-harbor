@@ -483,3 +483,58 @@ test("empty streamed attempts are unavailable errors while existing retries/fall
     "success",
   );
 });
+
+test("session UUID tags every authenticated event and ignores invalid or anonymous header values", async (t) => {
+  const f = setup();
+  const sessionId = "85ca8672-9305-4ecb-853a-e4c1d26d473d";
+
+  t.after(() => f.client.close());
+
+  const request = (headers: Record<string, string>) =>
+    f.client.request({
+      method: "POST",
+      url: "/v1/chat/completions",
+      payload: chatInput,
+      headers,
+    });
+
+  const valid = await request({
+    ...f.headers,
+    "x-tomato-session-id": sessionId.toUpperCase(),
+  });
+  const events = f.events.filter(
+    (event) => event.requestId === valid.headers["x-request-id"],
+  );
+
+  assert.equal(valid.statusCode, 200);
+  assert.ok(events.some((event) => event.kind === "attempt"));
+  assert.ok(events.some((event) => event.kind === "budget"));
+  assert.ok(
+    events.every((event) => event.teamId && event.sessionId === sessionId),
+  );
+
+  const invalid = await request({
+    ...f.headers,
+    "x-tomato-session-id": "private@example.com",
+  });
+  const duplicate = await request({
+    ...f.headers,
+    "x-tomato-session-id": sessionId + "," + sessionId,
+  });
+  const anonymous = await request({ "x-tomato-session-id": sessionId });
+
+  assert.equal(invalid.statusCode, 200);
+  assert.equal(duplicate.statusCode, 200);
+  assert.equal(anonymous.statusCode, 401);
+
+  for (const response of [invalid, duplicate, anonymous]) {
+    const untagged = f.events.filter(
+      (event) => event.requestId === response.headers["x-request-id"],
+    );
+
+    assert.ok(untagged.length);
+    assert.ok(untagged.every((event) => event.sessionId === undefined));
+  }
+
+  assert.doesNotMatch(JSON.stringify(f.events), /private@example/);
+});

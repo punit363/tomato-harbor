@@ -74,6 +74,7 @@ export const searchTraces = (store?: ObservabilityStore): RequestHandler =>
     const result = await store!.search({
       ...window,
       limit: parsed.data.limit,
+      ...(parsed.data.sessionId ? { sessionId: parsed.data.sessionId } : {}),
       ...(parsed.data.status ? { status: parsed.data.status } : {}),
       ...(parsed.data.provider ? { provider: parsed.data.provider } : {}),
       ...(parsed.data.cursor ? { before: parsed.data.cursor } : {}),

@@ -11,6 +11,8 @@ export const TracePanel = ({ api, team }: { api: AdminApi; team: string }) => {
   const [hours, setHours] = useState(24);
   const [status, setStatus] = useState("");
   const [provider, setProvider] = useState("");
+  const [sessionId, setSessionId] = useState("");
+  const [searchError, setSearchError] = useState("");
   const [search, setSearch] = useState({
     query: new URLSearchParams(team ? { teamId: team } : {}).toString(),
     revision: 0,
@@ -22,6 +24,23 @@ export const TracePanel = ({ api, team }: { api: AdminApi; team: string }) => {
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
 
+    const session = sessionId.trim();
+
+    if (
+      session &&
+      (!team ||
+        !/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i.test(
+          session,
+        ))
+    ) {
+      setSearchError(
+        "Enter a team UUID and a valid session UUID to search by session.",
+      );
+      return;
+    }
+
+    setSearchError("");
+
     const to = new Date();
     const query = new URLSearchParams({
       to: to.toISOString(),
@@ -29,6 +48,7 @@ export const TracePanel = ({ api, team }: { api: AdminApi; team: string }) => {
     });
 
     if (team) query.set("teamId", team);
+    if (session) query.set("sessionId", session);
     if (status) query.set("status", status);
     if (provider) query.set("provider", provider);
 
@@ -95,8 +115,18 @@ export const TracePanel = ({ api, team }: { api: AdminApi; team: string }) => {
               <option value="gemini">Gemini</option>
             </select>
           </label>
+          <label>
+            Session UUID
+            <input
+              autoComplete="off"
+              spellCheck={false}
+              value={sessionId}
+              onChange={(event) => setSessionId(event.target.value)}
+            />
+          </label>
           <button type="submit">Search traces</button>
         </form>
+        {searchError && <div role="alert">{searchError}</div>}
         <form className="filter-row trace-filters" onSubmit={lookup}>
           <label>
             Request UUID

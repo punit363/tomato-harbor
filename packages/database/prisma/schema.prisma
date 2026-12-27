@@ -94,6 +94,7 @@ model TraceRecord {
   eventId String @id @map("event_id") @db.Uuid
   requestId String @map("request_id") @db.Uuid
   teamId String? @map("team_id") @db.VarChar(100)
+  sessionId String? @map("session_id") @db.Uuid
   kind String @db.VarChar(20)
   occurredAt DateTime @map("occurred_at") @db.Timestamptz(6)
   receivedAt DateTime @default(now()) @map("received_at") @db.Timestamptz(6)
@@ -102,6 +103,7 @@ model TraceRecord {
   @@index([requestId, occurredAt])
   @@index([teamId, occurredAt])
   @@index([kind, occurredAt])
+  @@index([teamId, sessionId, occurredAt], map: "trace_records_team_session_occurred_idx")
   @@map("trace_records")
 }
 model TraceRejection {

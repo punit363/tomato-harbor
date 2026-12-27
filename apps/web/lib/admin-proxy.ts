@@ -6,6 +6,7 @@ const traceUuid = "[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}";
 const commonQueries = ["after", "afterTeamId", "teamId", "from", "to"];
 const traceSearchQueries = [
   "teamId",
+  "sessionId",
   "from",
   "to",
   "status",
