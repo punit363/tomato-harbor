@@ -168,6 +168,7 @@ export const traceEventSchema = traceEventFields
       event.experimentVariant,
       event.assignedProvider,
     ];
+
     return (
       fields.every((value) => value === undefined) ||
       (event.kind === "request" &&
