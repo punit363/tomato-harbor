@@ -26,11 +26,19 @@ const issue = z.enum([
   "other",
 ]);
 
+// Keep the database bound local. The gateway can mistake its ten digits for a phone number.
+const positiveDatabaseInteger = z
+  .number()
+  .int()
+  .positive()
+  .max(2147483647)
+  .meta({ maximum: undefined });
+
 export const eligibilityInput = z.strictObject({
   orderId: orderIdSchema,
   issue,
-  lineId: z.number().int().positive().max(2147483647).optional(),
-  quantity: z.number().int().positive().max(2147483647).optional(),
+  lineId: positiveDatabaseInteger.optional(),
+  quantity: positiveDatabaseInteger.optional(),
 });
 
 export type EligibilityInput = z.infer<typeof eligibilityInput>;

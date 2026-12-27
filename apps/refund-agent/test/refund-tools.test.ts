@@ -89,6 +89,50 @@ const fixture = () => {
   };
 };
 
+test("publishes portable eligibility and proposal schemas while enforcing local validation", async () => {
+  const agent = fixture();
+  const definitions = Object.fromEntries(
+    agent.tools.map(({ definition }) => [
+      definition.function.name,
+      JSON.parse(JSON.stringify(definition.function.parameters)).properties,
+    ]),
+  );
+
+  assert.deepEqual(definitions.check_refund_eligibility.lineId, {
+    type: "integer",
+    exclusiveMinimum: 0,
+  });
+  assert.deepEqual(
+    definitions.check_refund_eligibility.quantity,
+    definitions.check_refund_eligibility.lineId,
+  );
+  assert.deepEqual(definitions.issue_refund.proposalId, {
+    type: "string",
+    format: "uuid",
+  });
+
+  const rejected = { ok: false, code: "invalid_arguments" };
+
+  assert.deepEqual(
+    await agent.run("check_refund_eligibility", {
+      ...missing,
+      lineId: 2147483648,
+    }),
+    rejected,
+  );
+  assert.deepEqual(
+    await agent.run("check_refund_eligibility", {
+      ...missing,
+      quantity: 2147483648,
+    }),
+    rejected,
+  );
+  assert.deepEqual(
+    await agent.run("issue_refund", { proposalId: "invalid-id" }),
+    rejected,
+  );
+});
+
 test("registers six tools and keeps customer scope outside tool arguments", async () => {
   const agent = fixture();
 
