@@ -152,7 +152,14 @@ export const executeEvaluationCase = async (
           model: input.target.model,
           stream: false,
           max_completion_tokens: input.maxOutputTokens,
-          messages: [{ role: "system", content: rendered.rendered }],
+          messages: [
+            { role: "system", content: rendered.rendered },
+            {
+              role: "user",
+              content:
+                "Evaluate the synthetic refund case above and return the JSON decision.",
+            },
+          ],
           response_format: {
             type: "json_schema",
             json_schema: {

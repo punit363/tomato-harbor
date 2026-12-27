@@ -4,7 +4,7 @@ Task 4.06 executes the 24-case dataset in four cells: prompt v1/v2 × OpenAI/Gem
 
 ## Low-cost plan and price assumptions
 
-`experiments/refund-comparison/config.json` recommends the pinned `gpt-5.4-nano-2026-03-17` and `gemini-2.5-flash-lite`. Both appeared in the configured accounts' model-list responses during preparation; that does not establish successful generation or project quota. They are older/deprecated models, chosen for this short contest experiment rather than as a long-term deployment recommendation. If a target is unavailable, record the error and obtain a new reviewed plan rather than silently switching models.
+`experiments/refund-comparison/config.json` recommends the pinned `gpt-5.4-nano-2026-03-17` and `gemini-2.5-flash-lite`. Both appeared in the configured accounts' model-list responses during preparation; that does not establish successful generation or project quota. They were chosen for this short contest experiment. OpenAI marks GPT-5.4 nano as deprecated. Google restricts Gemini 2.5 Flash-Lite generation to projects with prior Gemini 2.5 usage. [Google access notes](https://aistudio.google.com/docs/deprecations#gemini-2.5-flash-models) If a target is unavailable, record the error and obtain a new reviewed plan rather than silently switching models.
 
 Official reference rates, checked during preparation:
 
@@ -30,6 +30,8 @@ The existing gateway workspace contains `src/evaluations/comparison`:
 - `cli.ts` separates offline planning/config writing from HTTP setup, paid launch and later report export.
 
 There are no new services, dependencies, migrations or changes to existing teams/promotions in this slice. The previously added eval-worker performs inference; the tools only orchestrate its public contracts. Same-model bounded retry and one structured-output repair can add provider calls beyond the 96 primary cases. Completed/uncertain cases are not automatically rerun.
+
+The worker sends the rendered versioned template as the system message and a fixed user request to evaluate the case. Both model targets receive the same message roles and JSON Schema. A one-case replay of the original system-only request received HTTP 400 for missing user content. With the user turn present, the same model returned HTTP 404 at generation. The metadata check still returned HTTP 200, so it cannot establish permission to generate. Compare all four cells from the same worker revision, and keep results from the earlier partial attempt separate.
 
 ## Commands
 

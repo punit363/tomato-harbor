@@ -66,6 +66,15 @@ test("worker uses the pinned gateway contract without leaking ground truth into 
     assert.equal(body.stream, false);
     assert.equal(body.max_completion_tokens, 128);
     assert.equal(body.response_format.type, "json_schema");
+    assert.deepEqual(
+      body.messages.map((message: { role: string }) => message.role),
+      ["system", "user"],
+    );
+    assert.ok(body.messages[0].content.includes(f.input.entry.issue));
+    assert.equal(
+      body.messages[1].content,
+      "Evaluate the synthetic refund case above and return the JSON decision.",
+    );
     assert.equal(body.tools, undefined);
     assert.equal(
       (init.body as string).includes(JSON.stringify(f.input.entry.expected)),
