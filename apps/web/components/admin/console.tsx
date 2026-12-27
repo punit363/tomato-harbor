@@ -5,6 +5,7 @@ import { adminApi } from "./api";
 import { TeamsPanel } from "./teams-panel";
 import { KeysPanel } from "./keys-panel";
 import { SettingsPanel } from "./settings-panel";
+import { ExperimentsPanel } from "./experiments/experiments-panel";
 import { EvaluationPanel } from "./evaluation-panel";
 import { AnalyticsPanel } from "./analytics-panel";
 import { TracePanel } from "./trace-panel";
@@ -19,6 +20,7 @@ const sections = [
   "Analytics",
   "Traces",
   "Evaluations",
+  "Experiments",
 ] as const;
 type Section = (typeof sections)[number];
 
@@ -156,6 +158,8 @@ export const AdminConsole = () => {
                     <KeysPanel api={api} team={team} />
                   ) : section === "Evaluations" ? (
                     <EvaluationPanel api={api} team={team} />
+                  ) : section === "Experiments" ? (
+                    <ExperimentsPanel api={api} team={team} />
                   ) : (
                     <SettingsPanel
                       key={section}

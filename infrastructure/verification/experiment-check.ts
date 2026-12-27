@@ -206,6 +206,21 @@ await withDisposableStores(async ({ databaseUrl, redisUrl }) => {
 
         return response.json();
       };
+      const directory = (scope: string, key: string) =>
+        fixture.request(`/api/admin/experiments?teamId=${scope}`, { key });
+      const configured = await directory(team.teamId, fixture.adminKey!);
+
+      assert.equal(configured.status, 200);
+      assert.equal((await configured.json()).ab.id, id);
+      assert.deepEqual(
+        await (await directory(worker.teamId, fixture.adminKey!)).json(),
+        {
+          ab: null,
+          shadow: null,
+        },
+      );
+      assert.equal((await directory(team.teamId, primary.apiKey)).status, 401);
+
       const metrics = await read("ab");
 
       assert.deepEqual(
