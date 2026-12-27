@@ -1,0 +1,61 @@
+{
+  "schemaVersion": 1,
+  "origin": "http://127.0.0.1:4010",
+  "budgetInr": "30",
+  "maxOutputTokens": 512,
+  "targets": [
+    {
+      "provider": "openai",
+      "model": "gpt-5.4-nano-2026-03-17"
+    },
+    {
+      "provider": "gemini",
+      "model": "gemini-3.1-flash-lite"
+    }
+  ],
+  "pricing": {
+    "label": "comparison-flash-lite-31-conservative-fx-100",
+    "fx": {
+      "usdToInr": "100",
+      "asOf": "2026-12-27T00:00:00Z",
+      "sourceUrl": "https://github.com/punit363/tomato-harbor/blob/main/docs/refund-comparison.md"
+    },
+    "models": [
+      {
+        "provider": "openai",
+        "model": "gpt-5.4-nano-2026-03-17",
+        "inputUsdPerMillion": "0.2",
+        "cachedInputUsdPerMillion": "0.02",
+        "outputUsdPerMillion": "1.25",
+        "sourceUrl": "https://developers.openai.com/api/docs/models/gpt-5.4-nano"
+      },
+      {
+        "provider": "gemini",
+        "model": "gemini-3.1-flash-lite",
+        "inputUsdPerMillion": "0.25",
+        "cachedInputUsdPerMillion": "0.025",
+        "outputUsdPerMillion": "1.50",
+        "sourceUrl": "https://aistudio.google.com/docs/pricing#gemini-3.1-flash-lite"
+      }
+    ]
+  },
+  "modelLimits": [
+    {
+      "provider": "openai",
+      "model": "gpt-5.4-nano-2026-03-17",
+      "billingProfile": "flat_text_tokens_v1",
+      "maxInputTokens": 400000,
+      "maxOutputTokens": 128000,
+      "outputTokenParameter": "max_completion_tokens"
+    },
+    {
+      "provider": "gemini",
+      "model": "gemini-3.1-flash-lite",
+      "billingProfile": "flat_text_tokens_v1",
+      "maxInputTokens": 1048576,
+      "maxOutputTokens": 65536,
+      "outputTokenParameter": "max_tokens"
+    }
+  ],
+  "requestIntervalMs": 13000
+}

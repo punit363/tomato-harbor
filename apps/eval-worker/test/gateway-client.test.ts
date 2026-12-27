@@ -65,6 +65,7 @@ test("worker uses the pinned gateway contract without leaking ground truth into 
     assert.equal(body.model, "test-model");
     assert.equal(body.stream, false);
     assert.equal(body.max_completion_tokens, 128);
+    assert.equal(body.reasoning_effort, undefined);
     assert.equal(body.response_format.type, "json_schema");
     assert.deepEqual(
       body.messages.map((message: { role: string }) => message.role),
@@ -97,6 +98,30 @@ test("worker uses the pinned gateway contract without leaking ground truth into 
     JSON.stringify(result).includes("synthetic-worker-secret"),
     false,
   );
+});
+
+test("Gemini 3.1 Flash-Lite pins minimal reasoning for the bounded evaluation", async () => {
+  const f = await fixture();
+  const model = "gemini-3.1-flash-lite";
+  const headers = {
+    ...f.headers,
+    "x-tomato-provider": "gemini",
+    "x-tomato-model-hash": createHash("sha256").update(model).digest("hex"),
+  };
+
+  const result = await executeEvaluationCase(
+    { ...f.input, target: { provider: "gemini", model } },
+    async (_url, init) => {
+      const body = JSON.parse(init.body as string);
+
+      assert.equal(body.reasoning_effort, "minimal");
+      assert.equal(body.max_completion_tokens, f.input.maxOutputTokens);
+
+      return new Response(JSON.stringify(f.body), { headers });
+    },
+  );
+
+  assert.equal(result.status, "succeeded");
 });
 
 test("provider/cache mismatches and invalid output cannot become successful evaluation results", async () => {
