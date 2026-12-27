@@ -1,0 +1,16 @@
+{$TOMATO_PUBLIC_HOST:localhost} {
+	@gateway path /v1 /v1/* /api/eval /api/eval/* /healthz /readyz
+	handle @gateway {
+		# Caddy automatically flushes text/event-stream and propagates disconnects.
+		reverse_proxy gateway:4000
+	}
+
+	handle {
+		reverse_proxy web:3000
+	}
+}
+
+http://127.0.0.1:2015 {
+	bind 127.0.0.1
+	respond /healthz "ok" 200
+}

@@ -9,6 +9,9 @@ const settings = z
     DATABASE_URL: z.string().min(1),
     REFUND_AGENT_GATEWAY_ORIGIN: z.string().min(1),
     REFUND_AGENT_TEAM_KEY: z.string().min(1),
+    REFUND_AGENT_ALLOW_COMPOSE_GATEWAY: z
+      .enum(["true", "false"])
+      .default("false"),
     REFUND_PUBLIC_ORIGIN: z.url(),
     REFUND_DEMO_ALEX_CODE: secrets,
     REFUND_DEMO_SAM_CODE: secrets,
@@ -39,6 +42,7 @@ const main = async () => {
   const gateway = createAgentGateway({
     origin: config.REFUND_AGENT_GATEWAY_ORIGIN,
     teamKey: config.REFUND_AGENT_TEAM_KEY,
+    allowComposeGateway: config.REFUND_AGENT_ALLOW_COMPOSE_GATEWAY === "true",
   });
   const database = createDatabase(config.DATABASE_URL);
   const app = createRefundApp({

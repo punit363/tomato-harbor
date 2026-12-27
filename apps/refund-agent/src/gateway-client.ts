@@ -9,14 +9,25 @@ export const createAgentGateway = (
     origin,
     teamKey,
     model = "auto",
-  }: { origin: string; teamKey: string; model?: string },
+    allowComposeGateway = false,
+  }: {
+    origin: string;
+    teamKey: string;
+    model?: string;
+    allowComposeGateway?: boolean;
+  },
   transport: NonNullable<ClientOptions["fetch"]> = fetch,
 ): AgentGateway => {
   const url = new URL(origin);
   const local = ["127.0.0.1", "localhost", "[::1]"].includes(url.hostname);
+  const compose = allowComposeGateway && url.origin === "http://gateway:4000";
 
   if (
-    !(url.protocol === "https:" || (local && url.protocol === "http:")) ||
+    !(
+      url.protocol === "https:" ||
+      (local && url.protocol === "http:") ||
+      compose
+    ) ||
     url.username ||
     url.password ||
     url.pathname !== "/" ||
