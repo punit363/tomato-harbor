@@ -2,7 +2,10 @@ import assert from "node:assert/strict";
 import type { ClientOptions } from "openai";
 import { test } from "node:test";
 import { createAgentGateway } from "../src/gateway-client.js";
-import { runRefundAgent } from "../src/refund-agent.loop.js";
+import {
+  createRefundConversation,
+  runRefundAgent,
+} from "../src/refund-agent.loop.js";
 import type {
   AgentGateway,
   AgentTool,
@@ -40,6 +43,7 @@ const ask = (id: string, raw = "{}"): AgentTurn => ({
     ],
   },
 });
+
 const reply: AgentTurn = {
   finish_reason: "stop",
   message: { role: "assistant", content: "The order was delivered." },
@@ -84,6 +88,7 @@ test("SDK sends both turns through Tomato with a matched tool reply and preserve
       { headers: { "x-request-id": id } },
     );
   };
+
   const gateway = createAgentGateway(
     { origin: "http://127.0.0.1:4000", teamKey },
     transport,
@@ -113,6 +118,7 @@ test("eight completions cap the loop and the final unused tool call never execut
     ok: true,
     turn: ask("call-" + ++modelTurns),
   });
+
   const result = await runRefundAgent({
     ...input,
     gateway,
@@ -149,6 +155,7 @@ test("malformed arguments return a tool error and duplicate delivery cannot exec
       turn: ask("repeat", turns === 1 ? "invalid JSON" : "{}"),
     };
   };
+
   const result = await runRefundAgent({
     ...input,
     gateway,
@@ -194,4 +201,52 @@ test("failed or cancelled requests make no tool call and SDK errors are never su
   assert.equal(JSON.stringify(once).includes("private"), false);
   assert.equal(aborted.status, "cancelled");
   assert.equal(attempts, 1);
+});
+
+test("the same conversation accepts clarification replies and shares the eight-turn cap", async () => {
+  let modelTurns = 0;
+  const gateway: AgentGateway = async ({ messages }) => {
+    modelTurns++;
+
+    if (modelTurns === 2) {
+      assert.deepEqual(
+        messages.map(({ role }) => role),
+        ["system", "user", "assistant", "user"],
+      );
+      assert.equal(messages[1]!.content, "An item is missing.");
+      assert.equal(messages[2]!.content, "What is the order ID?");
+      assert.equal(messages[3]!.content, "DEMO-1001");
+    }
+
+    return {
+      ok: true,
+      turn: {
+        finish_reason: "stop",
+        message: {
+          role: "assistant",
+          content: modelTurns === 1 ? "What is the order ID?" : "Which item?",
+        },
+      },
+    };
+  };
+
+  const conversation = createRefundConversation({
+    gateway,
+    tools: [],
+    instructions: input.instructions,
+  });
+
+  assert.equal(
+    (await conversation.send("An item is missing.")).status,
+    "answered",
+  );
+  assert.equal((await conversation.send("DEMO-1001")).status, "answered");
+
+  for (let i = 0; i < 6; i++) {
+    assert.equal((await conversation.send("Please help.")).status, "answered");
+  }
+
+  assert.equal(conversation.remainingTurns(), 0);
+  assert.equal((await conversation.send("One more turn")).status, "turn_limit");
+  assert.equal(modelTurns, 8);
 });

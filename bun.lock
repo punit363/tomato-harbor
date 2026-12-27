@@ -74,6 +74,7 @@
       "name": "@tomato/refund-agent",
       "version": "0.0.1",
       "dependencies": {
+        "@tomato/database": "workspace:*",
         "openai": "7.82.1",
         "zod": "^4.0.0",
       },
