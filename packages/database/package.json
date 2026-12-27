@@ -17,6 +17,8 @@
     "db:migrate": "bun --env-file=../../.env scripts/migrate.ts",
     "db:diff": "bun --bun prisma migrate diff --from-empty --to-schema prisma/schema.prisma --script",
     "db:baseline": "bun --env-file=../../.env scripts/migrate.ts --baseline",
+    "db:seed:mock-orders": "bun --env-file=../../.env scripts/seed-mock-orders.ts",
+    "test:mock-orders": "bun --no-env-file test ./verification/mock-orders",
     "db:check": "bun --env-file=../../.env scripts/migrate.ts --check",
     "generate": "bun --bun prisma generate",
     "test": "bun test ./test",

@@ -121,3 +121,5 @@ export {
   type EvaluationClaim,
   type EvaluationWorkCase,
 } from "./evaluations/evaluation.store.js";
+
+export { getMockOrderForCustomer } from "./mock-orders/mock-order.store.js";
