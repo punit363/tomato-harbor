@@ -5,17 +5,17 @@ export type AdminApi = (
 ) => Promise<Record<string, unknown>>;
 
 export const adminApi =
-  (key: string): AdminApi =>
+  (onUnauthorized: () => void): AdminApi =>
   async (path, method = "GET", body) => {
     const response = await fetch(`/api/admin/${path}`, {
       method,
-      headers: {
-        authorization: `Bearer ${key}`,
-        "content-type": "application/json",
-      },
+      headers: { "content-type": "application/json" },
       body: body === undefined ? undefined : JSON.stringify(body),
       cache: "no-store",
     });
+
+    if (response.status === 401) onUnauthorized();
+
     const data = response.status === 204 ? {} : await response.json();
 
     if (!response.ok) throw new Error(data.error?.code ?? "Request failed");
