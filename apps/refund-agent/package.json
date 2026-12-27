@@ -7,9 +7,11 @@
     "build": "bun --bun tsc",
     "check-types": "bun --bun tsc --project tsconfig.check.json",
     "lint": "bun --bun eslint . --max-warnings 0",
-    "test": "bun --no-env-file test ./test"
+    "test": "bun --no-env-file test ./test",
+    "start": "bun --no-env-file dist/index.js"
   },
   "dependencies": {
+    "@tomato/database": "workspace:*",
     "openai": "7.82.1",
     "zod": "^4.0.0"
   },

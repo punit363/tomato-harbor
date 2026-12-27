@@ -285,6 +285,7 @@ model MockOrder {
   cancelledBeforeDispatch Boolean         @default(false) @map("cancelled_before_dispatch")
   items                   MockOrderItem[]
   refund                  MockRefund?
+  escalations             MockEscalation[]
 
   @@map("mock_orders")
 }
@@ -309,4 +310,17 @@ model MockRefund {
   order       MockOrder @relation(fields: [orderId], references: [id], onDelete: Restrict, onUpdate: NoAction)
 
   @@map("mock_refunds")
+}
+
+model MockEscalation {
+  id         String     @id @db.VarChar(32)
+  customerId String     @map("customer_id") @db.VarChar(64)
+  sessionId  String     @map("session_id") @db.Uuid
+  orderId    String?    @map("order_id") @db.VarChar(32)
+  reason     String     @db.VarChar(32)
+  createdAt  DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
+  order      MockOrder? @relation(fields: [orderId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+
+  @@unique([customerId, sessionId])
+  @@map("mock_escalations")
 }
