@@ -4,12 +4,12 @@ The gateway exposes `POST /v1/chat/completions` to authenticated team keys. It u
 
 ## Configuration and selection
 
-Configure REDIS_URL for shared RPM and circuit admission, run the existing database migrations, provision a team key through the administrator endpoints, and configure at least one provider key/model pair in root `.env`:
+Configure `REDIS_URL` for shared RPM and circuit admission, run the database migrations, provision a team key, and configure a provider key/model pair in the gateway environment:
 
 - `OPENAI_API_KEY` with `OPENAI_MODEL`
 - `GEMINI_API_KEY` with `GEMINI_MODEL`
 
-Do not place provider credentials in client applications. A partial key/model pair leaves that provider unavailable. No provider credentials are required for component tests. This feature does not perform model discovery or pick a model ID automatically.
+Do not place provider credentials in client applications. A partial key/model pair leaves that provider unavailable. Component tests use fixtures. The platform reads explicit model IDs from the operator configuration. Use [provider preflight](release-verification.md#provider-metadata-and-budget-preflight) to verify metadata without inference.
 
 Known model IDs select the matching configured provider. `auto` and unknown IDs use the first available configured provider, OpenAI before Gemini. If both providers use the same model ID, configured order resolves the match. This remains the default for teams without a saved policy; [team routing](team-routing.md) now supplies durable defaults, named overrides and ranking for configured teams. Each provider can receive up to two SDK attempts, including one retry, before a retryable failure selects an alternate.
 
@@ -59,7 +59,7 @@ Normal completions preserve the provider response, including usage, model detail
 
 Streaming forwards `data: <JSON>` events incrementally. Successful streams end with `data: [DONE]`. The gateway waits for a visible upstream event before committing SSE headers, so an upfront failure can retain its HTTP status and JSON error body. A failure after streaming starts sends a sanitized error event, then closes without `[DONE]`. It never switches providers after receiving any upstream chunk, including internal usage-only chunks. Before that boundary, retryable failures can use an alternate provider.
 
-When the HTTP response buffer fills, the gateway waits for `drain` before consuming another provider event. Client disconnects abort upstream work for either response mode. Cleanup removes listeners and closes the adapter iterator. Proxy buffering is discouraged using `X-Accel-Buffering: no`; deployment-level proxy settings still need verification.
+When the HTTP response buffer fills, the gateway waits for `drain` before consuming another provider event. Client disconnects abort upstream work for either response mode. Cleanup removes listeners and closes the adapter iterator. The gateway signals the proxy with `X-Accel-Buffering: no`. Local Caddy HTTPS has been verified with a fixture that observed the first SSE event and upstream cancellation. Public proxy behavior remains a deployment check.
 
 ## Error behavior
 
@@ -82,9 +82,9 @@ Provider authentication failures are upstream failures (502), not a rejection of
 
 ## Verification and current limits
 
-Tests use the actual Express server and, in compatibility cases, the official OpenAI client against an ephemeral localhost port with fake identity/provider dependencies. Provider adapter tests separately exercise the SDK using injected fake fetch. No live provider, PostgreSQL, Redis or deployment end-to-end tests were run. Live provider calls require user permission under repository instructions.
+Component tests use Express and the official SDK with injected transports. The [local release fixture](release-verification.md) also exercises PostgreSQL, Redis, authorization, fallback, settlement and SSE. Live chat against the configured providers remains a separate verification gate.
 
-Team routing policies and tracing are now connected; see their dedicated guides. Input PII redaction is connected as described in [PII redaction](pii-redaction.md). Team [blocked-topic policies](blocked-topics.md) are now enforced before redaction. [JSON Schema validation](output-schema-validation.md) is connected. [One automatic repair attempt](schema-repair.md) is connected. Prompt registry and exact contest evaluation-team hooks remain separate work. Full readiness remains 503. Keep the existing localhost default while those controls are being developed. Attempt, response-establishment and active-stream idle deadlines are described below.
+The gateway applies [blocked topics](blocked-topics.md), [PII redaction](pii-redaction.md), [output validation](output-schema-validation.md) and [one eligible repair](schema-repair.md). The [prompt registry](prompt-templates.md), [contest team provisioning](release-verification.md#contest-evaluation-hooks), and [trace API](observability-api.md) document their own contracts. `/healthz` reports liveness. `/readyz` remains a placeholder; Compose checks dependency health independently.
 
 ## Request-scoped chaos testing
 
@@ -92,7 +92,7 @@ Enable `ENABLE_EVAL_HOOKS=true`, then call `GET /api/eval/providers` to retrieve
 
 Discovery returns 404 when hooks are disabled. Disabled chaos headers are ignored. Enabled malformed/unknown headers return 400 with `invalid_chaos_header` without echoing input. If exclusion leaves no available provider, chat returns 503 with `provider_unavailable`. This changes no shared health state and performs no real failed-provider attempt. It does not yet test runtime retries or circuit-breaker behavior.
 
-The evaluation team-creation endpoint is not implemented in this slice because its blocked-topic parameters and creation wiring still lack backing enforcement.
+`POST /api/eval/team` is available under the same flag. The hook creates a metered, expiring key with optional RPM, INR allocation and blocked topics. See the [contract and allocation caps](release-verification.md#contest-evaluation-hooks).
 
 ## Runtime fallback
 
@@ -100,7 +100,7 @@ The request starts with the provider selected by model or configured priority. A
 
 An empty stream is treated as retryable unavailability, allowing a safe alternate attempt; if exhausted, it returns 503/provider_unavailable. Mid-stream failures never use an alternate provider. This is deliberately conservative even for usage-only chunks hidden from the HTTP client.
 
-The successful response reports its own model/usage, not a sum of attempted providers. Live per-attempt reservations retain uncertain failures and settle confirmed usage; attempt traces remain future work. A shared response-establishment deadline now bounds this sequence; per-attempt and stream-idle deadlines are described below. Shared circuit breakers are now applied before retry execution; live provider recovery verification remains pending.
+The successful response reports its own model/usage, not a sum of attempted providers. Live per-attempt reservations retain uncertain failures and settle confirmed usage. Request and attempt traces record attribution and timing. A shared response-establishment deadline now bounds this sequence; per-attempt and stream-idle deadlines are described below. Shared circuit breakers are now applied before retry execution; live provider recovery verification remains pending.
 
 ## Retry walkthrough
 
@@ -111,7 +111,7 @@ The successful response reports its own model/usage, not a sum of attempted prov
 5. The same provider receives one final attempt. If it fails retryably, fallback can select the other configured provider with its own one-retry allowance. Four SDK attempts maximum with the current two providers.
 6. Streaming commits an attempt on any chunk, including internal usage events. From then on, neither same-provider retry nor fallback is allowed. Non-retryable/unknown errors always stop immediately.
 
-The existing final-error HTTP mapping and successful completion usage are unchanged. Per-attempt charges/traces remain future work. The retry delay cap is separate from the shared establishment deadline. No model tools are executed by retry handling; the gateway only forwards proposed calls.
+Each billable attempt uses the normal budget accounting and trace paths. The retry delay cap applies within the shared establishment deadline. The application executes any proposed tool calls.
 
 ## Shared circuit health
 
@@ -121,7 +121,7 @@ Cooldown expiry admits one half-open probe using a 60-second lease. The probe ha
 
 For streams, success is recorded only after completion. First-token output does not establish recovery. Existing cancellation, iterator cleanup and no-restart-after-chunk behavior remain in force. Chaos-excluded providers never acquire a permit and their shared state stays unchanged.
 
-Redis is now required for inference. Connect/command waits are bounded at 500 ms. Outcome persistence failure logs a fixed event without exposing credentials or forcing a second billable call. Normal requests now use the deadline layers below. Provider health UI and attempt accounting remain later work.
+Redis is now required for inference. Connect/command waits are bounded at 500 ms. Outcome persistence failure logs a fixed event without exposing credentials or forcing a second billable call. Normal requests use the deadline layers below. The [operator MCP tools](operator-mcp.md) expose the observed breaker state.
 
 ## Timeout walkthrough
 
@@ -132,7 +132,7 @@ Redis is now required for inference. Connect/command waits are bounded at 500 ms
 5. Before HTTP output, exhausted timeouts return sanitized 504 JSON. After SSE starts, timeout sends an error event and closes without `[DONE]`, retry or provider switching.
 6. Completion, error or early consumer exit clears timers, removes wait listeners, aborts upstream and requests iterator cleanup. A noncooperative provider/iterator cannot hold the response open through ignored abort or stuck cleanup.
 
-The scope begins after authentication, parsing and validation. It is not an HTTP upload deadline. Active normal streams can continue beyond 30 seconds; total stream lifetime and downstream write deadlines are not implemented. The SDK retains its transport timeout. Gateway cancellation does not prove upstream work stopped or prevent charges; durable per-attempt accounting remains pending. No new configuration variables or dependencies are introduced.
+The scope begins after authentication, parsing and validation. It is not an HTTP upload deadline. Active normal streams can continue beyond 30 seconds; total stream lifetime and downstream write deadlines are not implemented. The SDK retains its transport timeout. Gateway cancellation may still incur charges. Unknown post-invocation usage remains an uncertain hold.
 
 ## Per-key rate-limit walkthrough
 
@@ -146,7 +146,7 @@ For positive limits, the store uses a hashed team/key tuple as a Redis sorted-se
 - Null: skip RPM storage; other controls still apply, including Redis-backed circuit health.
 - Missing/unavailable/corrupt admission storage: sanitized HTTP 503/rate_limit_unavailable, with no automatic admission retry. The command may have succeeded before a timeout; an unused slot is safer than duplicate admission.
 
-Counters reset naturally through expiration; key rotation creates an independent window. Admission is not refunded after provider errors or disconnects. RPM is separate from the live token/INR gate; concurrent-stream caps, platform-wide rate controls and evaluation-team creation remain unfinished. Redis loss/eviction/clock movement can change history; sorted-set memory grows with admissions within the minute. Tests use fake dependencies for HTTP and isolated Redis store checks, not live provider or whole-system E2E calls.
+Counters reset naturally through expiration; key rotation creates an independent window. Admission is not refunded after provider errors or disconnects. RPM and token/INR limits apply independently. There is no concurrent-stream cap or platform-wide runtime rate limit. Redis loss/eviction/clock movement can change history; sorted-set memory grows with admissions within the minute. Tests use fake dependencies for HTTP and isolated Redis store checks, not live provider or whole-system E2E calls.
 
 ## Live budget admission
 
