@@ -1,6 +1,6 @@
 # Contest submission handoff
 
-This packet is prepared for the AccioJob AI Engineer Scale Track. The repository is public. The public deployment, paid model comparison, and portal receipt are pending. The original scope freeze is recorded in [candidate PR #119](https://github.com/punit363/tomato-harbor/pull/119). The submission rehearsals and release fixes belong to the linked follow-up PRs and do not add product features.
+This packet is prepared for the AccioJob AI Engineer Scale Track. The repository is public. The local real-provider comparison is complete. The public deployment and portal receipt are pending. The original scope freeze is recorded in [candidate PR #119](https://github.com/punit363/tomato-harbor/pull/119). The submission rehearsals and release fixes belong to the linked follow-up PRs and do not add product features.
 
 ## Portal material
 
@@ -22,7 +22,7 @@ This packet is prepared for the AccioJob AI Engineer Scale Track. The repository
 
 1. Record the exact reviewed candidate SHA and green CI. For the deployed stack, record its image ID and health checks from the authorized host.
 2. Run the [automated judge rehearsal](contest-demo.md#rehearse-with-local-fixtures). Its local results cover both failover directions, SSE termination and usage, tool continuation, and fixture settlement of 24 tokens. Save the report as fixture evidence.
-3. Verify both configured model IDs, pricing, token limits, and the dedicated spending cap before a live request. The plan metadata check succeeded for both proposed model IDs. The 96-request comparison remains pending. [Comparison runbook](refund-comparison.md)
+3. Verify both configured model IDs, pricing, token limits, and the dedicated spending cap before a live request. The plan metadata check succeeded for both proposed model IDs. The two provider-isolated runs measured 96 primary cases. [Live comparison](benchmarks/refund-comparison-live.md) [Comparison runbook](refund-comparison.md)
 4. Verify the actual HTTPS origin and public endpoints from outside the host. Record the results with the deployed SHA. With approval for the remaining allocation, validate live model behavior and save sanitized traces or report evidence.
 5. Copy the verified repository URL, deployment URL and demo materials into the actual contest portal. Verify the accepted submission and retain its confirmation.
 

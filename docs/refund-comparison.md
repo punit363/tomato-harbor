@@ -2,6 +2,8 @@
 
 Task 4.06 executes the 24-case dataset in four cells: prompt v1/v2 × OpenAI/Gemini. These tools prepare a reproducible 96-primary-request experiment. Their unit tests are synthetic, and preparing this configuration is not evidence that the experiment has run. Publish only an exported report from an observed live run, including failures, incomplete coverage and unknown cost.
 
+[Observed four-cell live comparison](benchmarks/refund-comparison-live.md) records the results, exact model settings, and cost coverage.
+
 ## Low-cost plan and price assumptions
 
 `experiments/refund-comparison/config.json` recommends the pinned `gpt-5.4-nano-2026-03-17` and `gemini-2.5-flash-lite`. Both appeared in the configured accounts' model-list responses during preparation; that does not establish successful generation or project quota. They were chosen for this short contest experiment. OpenAI marks GPT-5.4 nano as deprecated. Google restricts Gemini 2.5 Flash-Lite generation to projects with prior Gemini 2.5 usage. [Google access notes](https://aistudio.google.com/docs/deprecations#gemini-2.5-flash-models) If a target is unavailable, record the error and obtain a new reviewed plan rather than silently switching models.
