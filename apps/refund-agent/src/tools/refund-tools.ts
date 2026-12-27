@@ -53,6 +53,8 @@ export const createRefundTools = ({
 }) => {
   let proposal: Proposal | undefined;
   let confirmed: Proposal | undefined;
+  let escalation: { id: string; createdAt: Date } | undefined;
+
   const getOrder = (orderId: string) =>
     actions.getOrder({ orderId, customerId });
 
@@ -121,6 +123,8 @@ export const createRefundTools = ({
         return toolError("confirmation_required");
       }
 
+      confirmed = undefined;
+
       const result = await actions.issueRefund({
         orderId: approved.criteria.orderId,
         customerId,
@@ -177,9 +181,12 @@ export const createRefundTools = ({
         sessionId,
       });
 
-      return outcome.status === "order_not_found"
-        ? toolError("order_not_found")
-        : toolData(outcome);
+      if (outcome.status === "order_not_found")
+        return toolError("order_not_found");
+
+      escalation = outcome.ticket;
+
+      return toolData(outcome);
     },
   );
 
@@ -192,6 +199,7 @@ export const createRefundTools = ({
       statusTool,
       escalationTool,
     ],
+    lastEscalation: () => escalation ?? null,
     pendingQuote: () =>
       proposal && clock().getTime() < proposal.expiresAt
         ? publicQuote(proposal)
