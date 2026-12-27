@@ -19,6 +19,7 @@ const traceSearchQueries = [
 ];
 const routes = [
   { path: /^teams$/, methods: ["GET", "POST"] },
+  { path: /^experiments$/, methods: ["GET"], queries: ["teamId"] },
   {
     path: /^experiments\/(ab|shadow)$/,
     methods: ["GET"],

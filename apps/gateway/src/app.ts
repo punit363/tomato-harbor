@@ -160,7 +160,10 @@ export const buildApp = (
 
   app.use(
     "/api/admin/experiments",
-    createExperimentRouter(experiments?.reports),
+    createExperimentRouter(
+      config.TOMATO_EXPERIMENTS_JSON,
+      experiments?.reports,
+    ),
   );
 
   app.get("/api/admin/observability/producer", (_request, reply) => {

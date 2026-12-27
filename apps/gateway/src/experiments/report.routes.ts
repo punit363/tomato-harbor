@@ -1,6 +1,7 @@
 import { Router, type RequestHandler } from "express";
 import type { ExperimentReports } from "@tomato/database";
 import { z } from "zod";
+import type { ExperimentSettings } from "./settings.js";
 import {
   resolveWindow,
   windowSchema,
@@ -58,9 +59,42 @@ const report =
     }
   };
 
-export const createExperimentRouter = (reports?: ExperimentReports) => {
+export const createExperimentRouter = (
+  settings: ExperimentSettings,
+  reports?: ExperimentReports,
+) => {
   const router = Router();
 
+  router.get("/", (request, reply) => {
+    const filters = scope.pick({ teamId: true }).safeParse(request.query);
+
+    reply.set("cache-control", "no-store");
+
+    if (!filters.success) {
+      reply.status(400).json({ error: { code: "invalid_experiment_query" } });
+
+      return;
+    }
+
+    const team = filters.data.teamId;
+    const ab = settings.ab.find((entry) => entry.teamId === team);
+    const shadow =
+      settings.shadow?.teamId === team ? settings.shadow : undefined;
+
+    reply.json({
+      ab: ab
+        ? { id: ab.id, a: ab.a, b: ab.b, variantBPercent: ab.variantBPercent }
+        : null,
+      shadow: shadow
+        ? {
+            id: shadow.id,
+            provider: shadow.provider,
+            model: shadow.model,
+            samplePercent: shadow.samplePercent,
+          }
+        : null,
+    });
+  });
   router.get("/ab", report("ab", reports));
   router.get("/shadow", report("shadow", reports));
 
