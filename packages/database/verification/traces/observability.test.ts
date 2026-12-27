@@ -153,12 +153,21 @@ verify(
   "analytics count unique terminal requests and calculate quantiles from request durations only",
   async (t) => {
     const f = await fixture();
-    const first = f.event({ durationMs: 10 });
+    const first = f.event({
+      durationMs: 10,
+      routeAttempts: 2,
+      fallbackAttempted: true,
+    });
     const items = [
       first,
-      f.event({ durationMs: 20, status: "error" }),
+      f.event({
+        durationMs: 20,
+        status: "error",
+        routeAttempts: 1,
+        fallbackAttempted: false,
+      }),
       f.event({ durationMs: 30, status: "cancelled" }),
-      f.event({ durationMs: 40 }),
+      f.event({ durationMs: 40, routeAttempts: 0, fallbackAttempted: false }),
       f.event({
         requestId: first.requestId,
         durationMs: 1,
@@ -184,6 +193,9 @@ verify(
       errorRate: 0.25,
       p50Ms: 25,
       p95Ms: 38.5,
+      fallbackAttempts: "1",
+      routingSamples: "2",
+      fallbackRate: 0.5,
     });
     assert.deepEqual(result.confirmedSpend, {
       settlements: "0",
@@ -191,6 +203,7 @@ verify(
       nanorupees: "0",
     });
     assert.equal(empty.traffic.p95Ms, null);
+    assert.equal(empty.traffic.fallbackRate, null);
     assert.equal(empty.traffic.errorRate, null);
     assert.equal(empty.traffic.requests, "0");
   },

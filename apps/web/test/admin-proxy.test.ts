@@ -112,3 +112,70 @@ test("oversized streaming bodies are cancelled before full buffering", async () 
   assert.ok(chunks <= 6);
   assert.equal(calls, 0);
 });
+
+test("dashboard proxy preserves spend cursors and prevents evaluation writes or duplicate filters", async () => {
+  const teamId = "57775273-0e1f-4c5d-bac2-202786d560e3";
+  const runId = "47775273-0e1f-4c5d-bac2-202786d560e3";
+  const upstream = "http://127.0.0.1:4000";
+  const urls: string[] = [];
+  const transport = (async (url) => {
+    urls.push(String(url));
+
+    return Response.json({ items: [] });
+  }) as typeof fetch;
+
+  const report = ["teams", teamId, "evaluations", runId, "report"];
+  const spend = ["observability", "spend"];
+
+  assert.equal(
+    (
+      await proxyAdmin(
+        new Request("https://local/", { headers }),
+        report,
+        upstream,
+        transport,
+      )
+    ).status,
+    200,
+  );
+  assert.equal(
+    (
+      await proxyAdmin(
+        new Request(`https://local/?afterTeamId=${teamId}`, { headers }),
+        spend,
+        upstream,
+        transport,
+      )
+    ).status,
+    200,
+  );
+  assert.equal(
+    (
+      await proxyAdmin(
+        new Request("https://local/", { headers, method: "POST" }),
+        report,
+        upstream,
+        transport,
+      )
+    ).status,
+    404,
+  );
+  assert.equal(
+    (
+      await proxyAdmin(
+        new Request(
+          `https://local/?afterTeamId=${teamId}&afterTeamId=${runId}`,
+          { headers },
+        ),
+        spend,
+        upstream,
+        transport,
+      )
+    ).status,
+    400,
+  );
+  assert.deepEqual(urls, [
+    `${upstream}/api/admin/${report.join("/")}`,
+    `${upstream}/api/admin/observability/spend?afterTeamId=${teamId}`,
+  ]);
+});

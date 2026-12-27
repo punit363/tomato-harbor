@@ -61,7 +61,11 @@ const routes = [
     ),
     methods: ["GET", "PUT"],
   },
-  { path: /^observability\/summary$/, methods: ["GET"] },
+  { path: /^observability\/(summary|spend)$/, methods: ["GET"] },
+  {
+    path: new RegExp(`^teams/${uuid}/evaluations(?:/${uuid}/report)?$`),
+    methods: ["GET"],
+  },
 ];
 
 export const proxyAdmin = async (
@@ -110,7 +114,8 @@ export const proxyAdmin = async (
 
     for (const [name, value] of incoming.searchParams) {
       if (
-        !["after", "teamId", "from", "to"].includes(name) ||
+        !["after", "afterTeamId", "teamId", "from", "to"].includes(name) ||
+        url.searchParams.has(name) ||
         value.length > 100
       )
         return Response.json(

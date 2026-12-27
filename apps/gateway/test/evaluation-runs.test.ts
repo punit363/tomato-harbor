@@ -12,6 +12,8 @@ const body = () => ({
   promptVersions: [1],
   targets: [{ provider: "openai", model: "openai-model" }],
 });
+const adminKey = "test-evaluation-administrator-key-0001";
+
 const fixture = (create?: EvaluationApiStore["create"]) => {
   const seen: string[] = [];
   const id = randomUUID();
@@ -55,6 +57,7 @@ const fixture = (create?: EvaluationApiStore["create"]) => {
     undefined,
     undefined,
     store,
+    adminKey,
   );
 
   return { ...f, seen, id, evaluationStore: store };
@@ -246,4 +249,41 @@ test("report failures remain sanitized and do not reflect scoring data", async (
   assert.equal(response.statusCode, 503);
   assert.equal(response.body.includes("private"), false);
   assert.equal(response.headers["cache-control"], "no-store");
+});
+
+test("admin comparison routes take tenant scope from the path and accept only reads", async (t) => {
+  const f = fixture();
+
+  t.after(() => f.client.close());
+
+  const teamId = randomUUID();
+  const base = `/api/admin/teams/${teamId}/evaluations`;
+  const headers = { authorization: `Bearer ${adminKey}` };
+  const unauthorized = await f.client.request({
+    url: base,
+    headers: f.headers,
+  });
+
+  assert.equal(unauthorized.statusCode, 401);
+  assert.equal(
+    (await f.client.request({ url: base, headers })).statusCode,
+    200,
+  );
+  assert.equal(
+    (await f.client.request({ url: `${base}/${f.id}/report`, headers }))
+      .statusCode,
+    404,
+  );
+  assert.equal(
+    (
+      await f.client.request({
+        url: base,
+        method: "POST",
+        headers,
+        payload: body(),
+      })
+    ).statusCode,
+    404,
+  );
+  assert.deepEqual(f.seen, [teamId, teamId]);
 });

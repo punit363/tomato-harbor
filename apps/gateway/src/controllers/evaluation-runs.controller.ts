@@ -16,10 +16,16 @@ export const evaluationRunsController =
     operation: "create" | "get" | "list" | "results" | "report",
     store: EvaluationApiStore | undefined,
     providers: readonly LLMProvider[],
+    scope: "team" | "admin" = "team",
   ): RequestHandler =>
   async (request, reply) => {
     reply.header("cache-control", "no-store");
 
+    const team = z
+      .uuid()
+      .safeParse(
+        scope === "admin" ? request.params.teamId : request.identity?.teamId,
+      );
     const id = z.uuid().optional().safeParse(request.params.runId);
     const query = (
       operation === "results"
@@ -32,6 +38,7 @@ export const evaluationRunsController =
         : undefined;
 
     if (
+      !team.success ||
       !id.success ||
       !query.success ||
       ((operation === "get" ||
@@ -48,9 +55,9 @@ export const evaluationRunsController =
     try {
       if (!store) throw new Error();
 
-      const teamId = request.identity!.teamId;
+      const teamId = team.data.toLowerCase();
 
-      if (body?.success) {
+      if (body?.success && scope === "team") {
         if (
           body.data.targets.some(
             (target) =>
