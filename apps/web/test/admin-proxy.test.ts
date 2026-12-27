@@ -141,7 +141,9 @@ test("dashboard proxy preserves spend cursors and prevents evaluation writes or 
   assert.equal(
     (
       await proxyAdmin(
-        new Request(`https://local/?afterTeamId=${teamId}`, { headers }),
+        new Request(`https://local/?afterTeamId=${teamId}&limit=20`, {
+          headers,
+        }),
         spend,
         upstream,
         transport,
@@ -176,7 +178,7 @@ test("dashboard proxy preserves spend cursors and prevents evaluation writes or 
   );
   assert.deepEqual(urls, [
     `${upstream}/api/admin/${report.join("/")}`,
-    `${upstream}/api/admin/observability/spend?afterTeamId=${teamId}`,
+    `${upstream}/api/admin/observability/spend?afterTeamId=${teamId}&limit=20`,
   ]);
 });
 

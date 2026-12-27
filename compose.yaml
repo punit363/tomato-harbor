@@ -1,0 +1,258 @@
+name: tomato-harbor
+x-app: &app
+  image: ${TOMATO_APP_IMAGE:-tomato-harbor-app:local}
+  pull_policy: never
+  init: true
+  restart: unless-stopped
+  stop_grace_period: 15s
+
+x-database-env: &database-env
+  DATABASE_URL: postgresql://tomato:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env.compose}@postgres:5432/tomato
+
+x-store-env: &store-env
+  <<: *database-env
+  REDIS_URL: redis://redis:6379
+
+x-store-wait: &store-wait
+  migrate:
+    condition: service_completed_successfully
+  redis:
+    condition: service_healthy
+
+x-app-health: &app-health
+  interval: 15s
+  timeout: 5s
+  retries: 4
+  start_period: 15s
+
+services:
+  postgres:
+    image: pgvector/pgvector:1.0.0-pg17-bookworm
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: tomato
+      POSTGRES_DB: tomato
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env.compose}
+    networks: [database]
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test:
+        ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "tomato", "-d", "tomato"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+      start_period: 10s
+
+  redis:
+    image: redis:7.4.12-alpine
+    restart: unless-stopped
+    networks: [queue]
+    command:
+      ["redis-server", "--appendonly", "yes", "--appendfsync", "everysec"]
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+  migrate:
+    <<: *app
+    restart: "no"
+    working_dir: /app/packages/database
+    command: ["bun", "--no-env-file", "scripts/migrate.ts"]
+    environment: *database-env
+    networks: [database]
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  gateway:
+    <<: *app
+    build:
+      context: .
+      dockerfile: infrastructure/docker/Dockerfile
+    command: ["bun", "--no-env-file", "apps/gateway/dist/index.js"]
+    environment:
+      <<: *store-env
+      GATEWAY_HOST: 0.0.0.0
+      GATEWAY_PORT: "4000"
+      ADMIN_API_KEY: ${ADMIN_API_KEY:-}
+      ENABLE_EVAL_HOOKS: ${ENABLE_EVAL_HOOKS:-false}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      OPENAI_MODEL: ${OPENAI_MODEL:-}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GEMINI_MODEL: ${GEMINI_MODEL:-}
+      PRICING_CONFIG_JSON: ${PRICING_CONFIG_JSON:-}
+      BUDGET_MODEL_LIMITS_JSON: ${BUDGET_MODEL_LIMITS_JSON:-}
+    networks: [app, database, queue]
+    depends_on: *store-wait
+    healthcheck:
+      <<: *app-health
+      test:
+        [
+          "CMD",
+          "bun",
+          "--no-env-file",
+          "infrastructure/docker/healthcheck.ts",
+          "--db",
+          "--redis",
+          "http://127.0.0.1:4000/healthz",
+        ]
+
+  trace-worker:
+    <<: *app
+    command: ["bun", "--no-env-file", "apps/trace-worker/dist/index.js"]
+    environment: *store-env
+    networks: [database, queue]
+    depends_on: *store-wait
+    healthcheck:
+      <<: *app-health
+      test:
+        [
+          "CMD",
+          "bun",
+          "--no-env-file",
+          "infrastructure/docker/healthcheck.ts",
+          "--db",
+          "--redis",
+        ]
+
+  eval-worker:
+    <<: *app
+    command: ["bun", "--no-env-file", "apps/eval-worker/dist/index.js"]
+    environment:
+      <<: *store-env
+      EVAL_GATEWAY_ORIGIN: http://gateway:4000
+      EVAL_CONCURRENCY: ${EVAL_CONCURRENCY:-1}
+      EVAL_REQUEST_INTERVAL_MS: ${EVAL_REQUEST_INTERVAL_MS:-13000}
+    networks: [database, queue]
+    depends_on:
+      <<: *store-wait
+      gateway:
+        condition: service_healthy
+    healthcheck:
+      <<: *app-health
+      test:
+        [
+          "CMD",
+          "bun",
+          "--no-env-file",
+          "infrastructure/docker/healthcheck.ts",
+          "--db",
+          "--redis",
+          "http://gateway:4000/healthz",
+        ]
+
+  refund-agent:
+    <<: *app
+    command: ["bun", "--no-env-file", "apps/refund-agent/dist/serve.js"]
+    environment:
+      <<: *database-env
+      REFUND_AGENT_HOST: 0.0.0.0
+      REFUND_AGENT_PORT: "4002"
+      REFUND_AGENT_GATEWAY_ORIGIN: http://gateway:4000
+      REFUND_AGENT_ALLOW_COMPOSE_GATEWAY: "true"
+      REFUND_AGENT_TEAM_KEY: ${REFUND_AGENT_TEAM_KEY:-}
+      REFUND_PUBLIC_ORIGIN: ${TOMATO_PUBLIC_ORIGIN:-https://localhost}
+      REFUND_DEMO_ALEX_CODE: ${REFUND_DEMO_ALEX_CODE:-}
+      REFUND_DEMO_SAM_CODE: ${REFUND_DEMO_SAM_CODE:-}
+    networks: [app, database]
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      gateway:
+        condition: service_healthy
+    healthcheck:
+      <<: *app-health
+      test:
+        [
+          "CMD",
+          "bun",
+          "--no-env-file",
+          "infrastructure/docker/healthcheck.ts",
+          "--db",
+          "http://127.0.0.1:4002/healthz",
+          "http://gateway:4000/healthz",
+        ]
+
+  web:
+    <<: *app
+    working_dir: /app/apps/web
+    command:
+      [
+        "bun",
+        "--bun",
+        "next",
+        "start",
+        "--hostname",
+        "0.0.0.0",
+        "--port",
+        "3000",
+      ]
+    environment:
+      GATEWAY_ADMIN_ORIGIN: http://gateway:4000
+      REFUND_AGENT_ORIGIN: http://refund-agent:4002
+    networks: [app]
+    depends_on:
+      gateway:
+        condition: service_healthy
+      refund-agent:
+        condition: service_healthy
+    healthcheck:
+      <<: *app-health
+      test:
+        [
+          "CMD",
+          "bun",
+          "--no-env-file",
+          "/app/infrastructure/docker/healthcheck.ts",
+          "http://127.0.0.1:3000/",
+        ]
+
+  caddy:
+    image: caddy:2.11.9-alpine
+    restart: unless-stopped
+    environment:
+      TOMATO_PUBLIC_HOST: ${TOMATO_PUBLIC_HOST:-localhost}
+    ports:
+      - "${TOMATO_BIND_IP:-127.0.0.1}:${TOMATO_HTTP_PORT:-80}:80"
+      - "${TOMATO_BIND_IP:-127.0.0.1}:${TOMATO_HTTPS_PORT:-443}:443"
+    networks: [app]
+    volumes:
+      - ./infrastructure/caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      gateway:
+        condition: service_healthy
+      web:
+        condition: service_healthy
+    healthcheck:
+      <<: *app-health
+      test:
+        [
+          "CMD",
+          "wget",
+          "-q",
+          "-T",
+          "3",
+          "-O",
+          "/dev/null",
+          "http://127.0.0.1:2015/healthz",
+        ]
+
+networks:
+  app:
+  database:
+    internal: true
+  queue:
+    internal: true
+
+volumes:
+  postgres_data:
+  redis_data:
+  caddy_data:
+  caddy_config:

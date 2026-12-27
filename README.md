@@ -24,9 +24,13 @@ The existing `node:http`, `node:crypto`, `node:test`, `node:timers/promises` and
 
 Database scripts run directly under Bun. Their sanitized migration wrapper launches the installed Prisma CLI with `process.execPath`, preserving the Bun executable for generation/migration tooling. Gateway dev/start and database migration scripts explicitly load root `.env`; a missing file is allowed and inherited environment values take precedence. No real env file or database schema was changed by the runtime migration.
 
-CI installs the pinned Bun version, verifies it, and invokes the same Bun scripts for builds/tests and temporary-database migration checks. There is no explicit Node setup step. GitHub-hosted runners and GitHub Actions themselves may still use their own Node runtime; that is separate from project/application runtime. No application Dockerfiles exist yet; future images must use Bun.
+CI installs the pinned Bun version, verifies it, and invokes the same Bun scripts for builds/tests and temporary-database migration checks. There is no explicit Node setup step. GitHub-hosted runners and GitHub Actions themselves may still use their own Node runtime; that is separate from project/application runtime. The local Compose stack uses the same pinned Bun runtime in its shared application image.
 
 References: [Bun with Next.js](https://bun.sh/guides/ecosystem/nextjs), [Bun with Prisma](https://bun.sh/guides/ecosystem/prisma).
+
+## Full stack with Docker Compose
+
+The [local Compose guide](docs/compose-stack.md) covers the shared Bun image, Caddy HTTPS, persistent stores and startup checks for the gateway, web console, refund agent and both workers. The stack binds its HTTPS proxy to loopback by default.
 
 ## Local infrastructure
 

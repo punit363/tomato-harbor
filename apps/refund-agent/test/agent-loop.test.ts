@@ -250,3 +250,28 @@ test("the same conversation accepts clarification replies and shares the eight-t
   assert.equal((await conversation.send("One more turn")).status, "turn_limit");
   assert.equal(modelTurns, 8);
 });
+
+test("plain HTTP requires loopback or the explicit fixed Compose gateway opt-in", () => {
+  assert.throws(() =>
+    createAgentGateway({ origin: "http://gateway:4000", teamKey }),
+  );
+  assert.doesNotThrow(() =>
+    createAgentGateway({
+      origin: "http://gateway:4000",
+      teamKey,
+      allowComposeGateway: true,
+    }),
+  );
+
+  for (const origin of [
+    "http://gateway:4001",
+    "http://gateway.example:4000",
+    "http://gateway:4000/suffix",
+    "http://operator:password@gateway:4000",
+    "http://public.example",
+  ]) {
+    assert.throws(() =>
+      createAgentGateway({ origin, teamKey, allowComposeGateway: true }),
+    );
+  }
+});
