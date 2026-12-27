@@ -273,12 +273,13 @@ services:
 
   judge-gateway:
     <<: *app
+    image: ${TOMATO_JUDGE_IMAGE:-${TOMATO_APP_IMAGE:-tomato-harbor-app:local}}
     profiles: [judge]
     command:
       [
         "sh",
         "-ec",
-        "cd /app/packages/database && bun --no-env-file scripts/migrate.ts && cd /app && exec bun --no-env-file apps/gateway/dist/index.js",
+        "cd /app/packages/database && bun --no-env-file scripts/migrate.ts && bun --no-env-file scripts/seed-judge-demo.ts && cd /app && exec bun --no-env-file apps/gateway/dist/index.js",
       ]
     environment:
       DATABASE_URL: postgresql://judge:${JUDGE_POSTGRES_PASSWORD:-}@judge-postgres:5432/judge
@@ -293,6 +294,7 @@ services:
     depends_on:
       judge-postgres:
         condition: service_healthy
+        restart: true
     healthcheck:
       <<: *app-health
       test:

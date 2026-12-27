@@ -1,6 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
+import { judgeDemo } from "@tomato/contracts";
 import { adminApi } from "./api";
 import { AdminSignIn, adminSessionRequest } from "./sign-in";
 import { TeamsPanel } from "./teams-panel";
@@ -31,7 +32,7 @@ export const AdminConsole = ({ demo = false }: { demo?: boolean }) => {
   );
   const [sessionError, setSessionError] = useState("");
   const [signingOut, setSigningOut] = useState(false);
-  const [team, setTeam] = useState("");
+  const [team, setTeam] = useState(demo ? judgeDemo.teamId : "");
   const [section, setSection] = useState<Section>(demo ? "Teams" : "Analytics");
   const [generation, setGeneration] = useState(0);
   const api = useMemo(
@@ -141,8 +142,9 @@ export const AdminConsole = ({ demo = false }: { demo?: boolean }) => {
             <section className="panel" aria-label="Demo environment">
               <h2>Demo walkthrough</h2>
               <p>
-                You can use the dashboard controls in this shared sandbox. Its
-                data resets when the sandbox database restarts, and demo keys
+                Refund Support is preloaded with a budget, routing policy and
+                sample activity. Open Analytics or Traces to explore. This
+                shared sandbox resets when its database restarts, and demo keys
                 cannot call live models. The{" "}
                 <Link href="/admin">
                   <u>regular operator console</u>
@@ -202,11 +204,11 @@ export const AdminConsole = ({ demo = false }: { demo?: boolean }) => {
                 </section>
               )}
               {section === "Teams" ? (
-                <TeamsPanel api={api} select={select} />
+                <TeamsPanel api={api} select={select} autoLoad={demo} />
               ) : section === "Analytics" && (!team || validTeam) ? (
-                <AnalyticsPanel api={api} team={team} />
+                <AnalyticsPanel api={api} team={team} demo={demo} />
               ) : section === "Traces" && (!team || validTeam) ? (
-                <TracePanel key={team} api={api} team={team} />
+                <TracePanel key={team} api={api} team={team} demo={demo} />
               ) : !validTeam ? (
                 <section className="panel">
                   <p>Select a team from Teams to continue.</p>

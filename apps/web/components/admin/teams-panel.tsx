@@ -1,22 +1,44 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { AdminApi } from "./api";
 import { ActionForm, Field } from "./action-form";
+
+type TeamsPage = {
+  items: { id: string; name: string; active: boolean }[];
+  next: string | null;
+};
 
 export const TeamsPanel = ({
   api,
   select,
+  autoLoad = false,
 }: {
   api: AdminApi;
   select: (id: string) => void;
+  autoLoad?: boolean;
 }) => {
-  const [teams, setTeams] = useState<
-    { id: string; name: string; active: boolean }[]
-  >([]);
-  const [after, setAfter] = useState<string | null>(null);
+  const [page, setPage] = useState<TeamsPage>();
   const [secret, setSecret] = useState("");
   const [createdTeam, setCreatedTeam] = useState("");
   const [error, setError] = useState("");
+
+  useEffect(() => {
+    if (!autoLoad) return;
+
+    let ignore = false;
+
+    void api("teams")
+      .then((data) => {
+        if (!ignore) setPage(data as unknown as TeamsPage);
+      })
+      .catch(() => {
+        if (!ignore) setError("Teams could not be loaded. Try Load teams.");
+      });
+
+    return () => {
+      ignore = true;
+    };
+  }, [api, autoLoad]);
 
   return (
     <>
@@ -24,9 +46,8 @@ export const TeamsPanel = ({
         title="Teams"
         label="Load teams"
         submit={async () => {
-          const data = await api("teams");
-          setTeams(data.items as typeof teams);
-          setAfter(data.next as string | null);
+          setError("");
+          setPage((await api("teams")) as unknown as TeamsPage);
         }}
       >
         <p>Select a team to manage its limits and policies.</p>
@@ -34,8 +55,8 @@ export const TeamsPanel = ({
       <section className="panel">
         <p role="status">{error}</p>
         <div className="rows">
-          {teams.length ? (
-            teams.map((team) => (
+          {page?.items.length ? (
+            page.items.map((team) => (
               <button
                 className="team-row"
                 key={team.id}
@@ -49,16 +70,29 @@ export const TeamsPanel = ({
               </button>
             ))
           ) : (
-            <p>No teams loaded. Connect and load your teams.</p>
+            <p>
+              {page
+                ? "No teams found."
+                : autoLoad
+                  ? error
+                    ? "No teams loaded."
+                    : "Loading teams…"
+                  : "No teams loaded. Connect and load your teams."}
+            </p>
           )}
         </div>
-        {after && (
+        {page?.next && (
           <button
             onClick={async () => {
               try {
-                const data = await api(`teams?after=${after}`);
-                setTeams([...teams, ...(data.items as typeof teams)]);
-                setAfter(data.next as string | null);
+                const data = (await api(
+                  `teams?after=${page.next}`,
+                )) as unknown as TeamsPage;
+
+                setPage({
+                  items: [...page.items, ...data.items],
+                  next: data.next,
+                });
               } catch {
                 setError("Could not load more teams.");
               }

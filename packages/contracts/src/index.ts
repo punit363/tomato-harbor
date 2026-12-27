@@ -23,6 +23,7 @@ export interface ApiErrorResponse {
 }
 
 export { traceEventSchema, type TraceEvent } from "./trace-events.js";
+export { judgeDemo } from "./judge-demo.js";
 
 export {
   routeNameSchema,

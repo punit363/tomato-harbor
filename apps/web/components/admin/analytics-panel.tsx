@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { judgeDemo } from "@tomato/contracts";
 import type { AdminApi } from "./api";
 import { asInr } from "./metric-format";
 import {
@@ -18,11 +19,13 @@ type SpendPage = {
 export const AnalyticsPanel = ({
   api,
   team,
+  demo = false,
 }: {
   api: AdminApi;
   team: string;
+  demo?: boolean;
 }) => {
-  const [hours, setHours] = useState(24);
+  const [hours, setHours] = useState(demo ? 0 : 24);
   const [refresh, setRefresh] = useState(0);
   const [snapshot, setSnapshot] = useState<{
     id: string;
@@ -39,8 +42,11 @@ export const AnalyticsPanel = ({
 
   useEffect(() => {
     let ignore = false;
-    const to = new Date();
-    const from = new Date(to.getTime() - hours * 3_600_000);
+    const to = hours ? new Date() : new Date(judgeDemo.activityEnd);
+    const from = new Date(
+      to.getTime() - (hours || judgeDemo.activityHours) * 3_600_000,
+    );
+
     const query = new URLSearchParams({
       from: from.toISOString(),
       to: to.toISOString(),
@@ -119,6 +125,7 @@ export const AnalyticsPanel = ({
               value={hours}
               onChange={(event) => setHours(Number(event.target.value))}
             >
+              {demo && <option value={0}>Sample activity</option>}
               <option value={1}>Last hour</option>
               <option value={24}>Last 24 hours</option>
               <option value={168}>Last 7 days</option>
