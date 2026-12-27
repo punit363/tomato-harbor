@@ -3,6 +3,7 @@
   "ui": "tui",
   "globalPassThroughEnv": [
     "GATEWAY_ADMIN_ORIGIN",
+    "JUDGE_ADMIN_API_KEY",
     "REFUND_AGENT_ORIGIN",
     "TOMATO_PUBLIC_ORIGIN"
   ],

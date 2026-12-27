@@ -99,25 +99,6 @@
   font-size: clamp(2.5rem, 6vw, 4.5rem);
 }
 
-.sampleTeam {
-  margin: 1.5rem 0 0;
-}
-
-.sampleTeam div {
-  padding: 0.8rem 0;
-  border-top: 1px solid #d7ddd6;
-}
-
-.sampleTeam dt {
-  color: #47544c;
-  font-size: 0.85rem;
-}
-
-.sampleTeam dd {
-  margin: 0.25rem 0 0;
-  font-weight: 650;
-}
-
 .replay {
   min-width: 0;
   overflow: hidden;
