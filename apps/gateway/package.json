@@ -11,7 +11,8 @@
     "lint": "bun --bun eslint . --max-warnings 0",
     "test": "bun test ./test",
     "test:redis": "bun --no-env-file test ./verification",
-    "verify:embeddings": "bun --env-file=../../.env scripts/verify-embeddings.ts"
+    "verify:embeddings": "bun --env-file=../../.env scripts/verify-embeddings.ts",
+    "comparison": "bun --env-file=../../.env --env-file=../../.comparison/runtime.env src/evaluations/comparison/cli.ts"
   },
   "dependencies": {
     "@tomato/contracts": "workspace:*",

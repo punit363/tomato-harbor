@@ -33,6 +33,12 @@ const schema = z.object({
       url.pathname === "/"
     );
   }),
+  EVAL_REQUEST_INTERVAL_MS: z.coerce
+    .number()
+    .int()
+    .min(2100)
+    .max(15000)
+    .default(2100),
   EVAL_CONCURRENCY: z.coerce.number().int().min(1).max(2).default(1),
 });
 

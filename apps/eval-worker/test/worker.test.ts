@@ -131,3 +131,22 @@ test("malformed dependency URLs always produce the sanitized configuration error
     );
   }
 });
+
+test("request spacing is configurable within bounded operator limits", () => {
+  const env = {
+    DATABASE_URL: "postgresql://synthetic@localhost/db",
+    REDIS_URL: "redis://localhost",
+    EVAL_GATEWAY_ORIGIN: "https://gateway.example.test",
+  };
+
+  assert.equal(readEvaluationConfig(env).EVAL_REQUEST_INTERVAL_MS, 2100);
+  assert.equal(
+    readEvaluationConfig({ ...env, EVAL_REQUEST_INTERVAL_MS: "13000" })
+      .EVAL_REQUEST_INTERVAL_MS,
+    13000,
+  );
+  assert.throws(
+    () => readEvaluationConfig({ ...env, EVAL_REQUEST_INTERVAL_MS: "10" }),
+    { message: "Evaluation worker configuration is invalid" },
+  );
+});
