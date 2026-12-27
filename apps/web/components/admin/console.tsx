@@ -57,6 +57,9 @@ export const AdminConsole = () => {
             </button>
           ))}
         </nav>
+        <Link className="refund-demo-link" href="/refund">
+          Refund demo
+        </Link>
         <p className="aside-note">
           One gateway.
           <br />

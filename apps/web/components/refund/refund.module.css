@@ -1,0 +1,171 @@
+.desk {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 32px clamp(16px, 4vw, 56px) 56px;
+  color: #18211e;
+}
+
+.header,
+.conversationHeading,
+.orderHeading {
+  display: flex;
+  align-items: start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.header {
+  margin-bottom: 24px;
+}
+
+.header h1 {
+  margin: 5px 0;
+  letter-spacing: -0.035em;
+  font-size: clamp(28px, 4vw, 46px);
+}
+
+.header p,
+.orders p,
+.outcome p,
+.quote p {
+  margin: 5px 0;
+}
+
+.brand {
+  color: #962c22;
+  font-weight: 650;
+}
+
+.layout {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(260px, 1fr);
+  gap: 18px;
+  align-items: start;
+}
+
+.panel {
+  padding: clamp(14px, 2vw, 24px);
+  border: 1px solid #dbe3dd;
+  border-radius: 10px;
+  background: #fff;
+}
+
+.panel h2 {
+  margin: 0 0 12px;
+  font-size: 20px;
+}
+
+.signIn {
+  max-width: 420px;
+}
+
+.desk button {
+  border: 1px solid #b8c8bf;
+  border-radius: 6px;
+}
+
+.desk button[type="submit"],
+.quote button {
+  background: #163c30;
+  color: #fff;
+  border-color: #163c30;
+}
+
+.chat {
+  display: grid;
+  gap: 8px;
+  align-content: start;
+  min-height: 160px;
+  max-height: 380px;
+  overflow-y: auto;
+  padding: 10px 0;
+}
+
+.chat p {
+  margin: 3px 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.customer,
+.assistant {
+  padding: 10px 12px;
+  border-radius: 8px;
+  max-width: 90%;
+}
+
+.customer {
+  justify-self: end;
+  background: #e4f1eb;
+}
+
+.assistant {
+  justify-self: start;
+  background: #f0f2f1;
+}
+
+.orders,
+.items {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.orders > li {
+  padding: 12px 0;
+  border-top: 1px solid #dbe3dd;
+}
+
+.orders button,
+.quote button {
+  margin-top: 8px;
+}
+
+.items li,
+.activity,
+.conversationHeading span {
+  font-size: 14px;
+}
+
+.quote,
+.outcome,
+.error {
+  padding: 12px 14px;
+  margin: 12px 0;
+  border: 1px solid #c3d8ca;
+  border-radius: 6px;
+  background: #eef8f2;
+  overflow-wrap: anywhere;
+}
+
+.quote h3 {
+  margin: 0;
+}
+
+.error {
+  background: #fff3f1;
+  border-color: #e9c6bf;
+}
+
+.activity {
+  margin: 14px 0;
+  overflow-wrap: anywhere;
+}
+
+.activity code {
+  margin-left: 5px;
+}
+
+.composer {
+  margin-top: 14px;
+}
+
+.composer textarea {
+  resize: vertical;
+}
+
+@media (max-width: 760px) {
+  .layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
