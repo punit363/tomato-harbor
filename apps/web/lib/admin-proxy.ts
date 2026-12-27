@@ -19,6 +19,8 @@ const traceSearchQueries = [
 ];
 const routes = [
   { path: /^teams$/, methods: ["GET", "POST"] },
+  { path: /^pricing$/, methods: ["GET"], queries: [] },
+  { path: /^pricing\/quote$/, methods: ["POST"], queries: [] },
   { path: new RegExp(`^teams/${uuid}/keys$`), methods: ["GET", "POST"] },
   { path: new RegExp(`^teams/${uuid}/keys/${uuid}$`), methods: ["DELETE"] },
   {
@@ -63,7 +65,17 @@ const routes = [
   },
   { path: /^traces$/, methods: ["GET"], queries: traceSearchQueries },
   { path: new RegExp(`^traces/${traceUuid}$`), methods: ["GET"], queries: [] },
-  { path: /^observability\/(summary|spend)$/, methods: ["GET"] },
+  { path: /^observability\/producer$/, methods: ["GET"], queries: [] },
+  {
+    path: /^observability\/summary$/,
+    methods: ["GET"],
+    queries: ["teamId", "from", "to"],
+  },
+  {
+    path: /^observability\/spend$/,
+    methods: ["GET"],
+    queries: ["teamId", "from", "to", "afterTeamId", "limit"],
+  },
   {
     path: new RegExp(`^teams/${uuid}/evaluations(?:/${uuid}/report)?$`),
     methods: ["GET"],
