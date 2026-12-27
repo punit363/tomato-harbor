@@ -7,6 +7,7 @@ This runbook has a zero-provider-spend rehearsal and a sequence for a future liv
 Build the workspaces before running these checks:
 
 ```sh
+bun --no-env-file infrastructure/verification/automated-evaluation-check.ts
 bun --no-env-file infrastructure/verification/release-check.ts
 bun --no-env-file infrastructure/verification/bonus-check.ts
 ```

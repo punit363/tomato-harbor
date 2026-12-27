@@ -14,22 +14,9 @@ import {
 import { quoteTokens } from "../../pricing/quote.service.js";
 import { decimalUnits, formatUnits } from "../../pricing/decimal.js";
 
-const origin = z.url().refine((value) => {
-  try {
-    const url = new URL(value);
+import { parseComparisonOrigin } from "./origin.js";
 
-    return (
-      ["http:", "https:"].includes(url.protocol) &&
-      url.pathname === "/" &&
-      !url.username &&
-      !url.password &&
-      !url.search &&
-      !url.hash
-    );
-  } catch {
-    return false;
-  }
-});
+const origin = z.url().refine((value) => !!parseComparisonOrigin(value));
 
 export const comparisonConfigSchema = z.strictObject({
   schemaVersion: z.literal(1),
