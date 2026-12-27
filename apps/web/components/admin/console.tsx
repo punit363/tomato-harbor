@@ -7,6 +7,7 @@ import { KeysPanel } from "./keys-panel";
 import { SettingsPanel } from "./settings-panel";
 import { EvaluationPanel } from "./evaluation-panel";
 import { AnalyticsPanel } from "./analytics-panel";
+import { TracePanel } from "./trace-panel";
 
 const sections = [
   "Teams",
@@ -16,6 +17,7 @@ const sections = [
   "Guardrails",
   "Cache",
   "Analytics",
+  "Traces",
   "Evaluations",
 ] as const;
 type Section = (typeof sections)[number];
@@ -127,7 +129,7 @@ export const AdminConsole = () => {
                         setTeam(event.target.value);
                       }}
                       placeholder={
-                        section === "Analytics"
+                        section === "Analytics" || section === "Traces"
                           ? "All teams when blank"
                           : "Select a team or enter its UUID"
                       }
@@ -139,6 +141,8 @@ export const AdminConsole = () => {
                 <TeamsPanel api={api} select={select} />
               ) : section === "Analytics" && (!team || validTeam) ? (
                 <AnalyticsPanel api={api} team={team} />
+              ) : section === "Traces" && (!team || validTeam) ? (
+                <TracePanel key={team} api={api} team={team} />
               ) : !validTeam ? (
                 <section className="panel">
                   <p>Select a team from Teams to continue.</p>

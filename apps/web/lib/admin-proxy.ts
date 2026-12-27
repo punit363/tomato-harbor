@@ -47,6 +47,17 @@ const readBoundedBody = async (request: Request) => {
 
 // Fixed destination and narrow route/method allowlist: never proxy caller-supplied URLs.
 const uuid = "[a-fA-F0-9-]{36}";
+const traceUuid = "[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}";
+const commonQueries = ["after", "afterTeamId", "teamId", "from", "to"];
+const traceSearchQueries = [
+  "teamId",
+  "from",
+  "to",
+  "status",
+  "provider",
+  "cursor",
+  "limit",
+];
 const routes = [
   { path: /^teams$/, methods: ["GET", "POST"] },
   { path: new RegExp(`^teams/${uuid}/keys$`), methods: ["GET", "POST"] },
@@ -61,6 +72,8 @@ const routes = [
     ),
     methods: ["GET", "PUT"],
   },
+  { path: /^traces$/, methods: ["GET"] },
+  { path: new RegExp(`^traces/${traceUuid}$`), methods: ["GET"] },
   { path: /^observability\/(summary|spend)$/, methods: ["GET"] },
   {
     path: new RegExp(`^teams/${uuid}/evaluations(?:/${uuid}/report)?$`),
@@ -111,12 +124,18 @@ export const proxyAdmin = async (
 
     const url = new URL(`/api/admin/${route}`, base);
     const incoming = new URL(request.url);
+    const queryNames =
+      route === "traces"
+        ? traceSearchQueries
+        : route.startsWith("traces/")
+          ? []
+          : commonQueries;
 
     for (const [name, value] of incoming.searchParams) {
       if (
-        !["after", "afterTeamId", "teamId", "from", "to"].includes(name) ||
+        !queryNames.includes(name) ||
         url.searchParams.has(name) ||
-        value.length > 100
+        value.length > (route === "traces" && name === "cursor" ? 512 : 100)
       )
         return Response.json(
           { error: { code: "invalid_admin_query" } },

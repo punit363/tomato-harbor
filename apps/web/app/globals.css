@@ -349,3 +349,76 @@ form p[role="status"] {
 .case-mismatch {
   background: #fff4e7;
 }
+
+.trace-filters {
+  align-items: end;
+  margin-bottom: 12px;
+}
+
+.trace-filters label {
+  margin-bottom: 0;
+}
+
+.trace-filters input {
+  width: min(100%, 25rem);
+}
+
+.trace-request {
+  font-family: var(--font-geist-mono), monospace;
+  font-size: 12px;
+  text-align: left;
+}
+
+.trace-table small,
+.trace-meta,
+.trace-event time,
+.trace-event-ids {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.trace-table small {
+  display: block;
+  margin-top: 5px;
+}
+
+.trace-heading {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: start;
+  gap: 12px;
+}
+
+.trace-heading code {
+  overflow-wrap: anywhere;
+}
+
+.trace-timeline,
+.trace-event-facts {
+  list-style: none;
+  padding: 0;
+}
+
+.trace-event {
+  border-left: 2px solid var(--line);
+  padding: 8px 0 16px 14px;
+  overflow-wrap: anywhere;
+}
+
+.trace-event time {
+  display: block;
+  margin-bottom: 6px;
+}
+
+.trace-event-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 16px;
+  font-size: 13px;
+  margin: 4px 0;
+}
+
+.trace-event-ids span {
+  display: block;
+}
