@@ -266,3 +266,47 @@ model EvaluationCaseResult {
   @@index([runId, status, caseIndex])
   @@map("evaluation_case_results")
 }
+
+enum MockOrderStatus {
+  pending
+  delivered
+  cancelled
+
+  @@map("mock_order_status")
+}
+
+model MockOrder {
+  id                      String          @id @db.VarChar(32)
+  customerId              String          @map("customer_id") @db.VarChar(64)
+  status                  MockOrderStatus
+  totalPaise              Int             @map("total_paise")
+  placedAt                DateTime        @map("placed_at") @db.Timestamptz(6)
+  deliveredAt             DateTime?       @map("delivered_at") @db.Timestamptz(6)
+  cancelledBeforeDispatch Boolean         @default(false) @map("cancelled_before_dispatch")
+  items                   MockOrderItem[]
+  refund                  MockRefund?
+
+  @@map("mock_orders")
+}
+
+model MockOrderItem {
+  orderId        String    @map("order_id") @db.VarChar(32)
+  lineId         Int       @map("line_id")
+  title          String    @db.VarChar(120)
+  quantity       Int
+  unitPricePaise Int       @map("unit_price_paise")
+  order          MockOrder @relation(fields: [orderId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+
+  @@id([orderId, lineId])
+  @@map("mock_order_items")
+}
+
+model MockRefund {
+  id          String    @id @db.VarChar(32)
+  orderId     String    @unique @map("order_id") @db.VarChar(32)
+  amountPaise Int       @map("amount_paise")
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  order       MockOrder @relation(fields: [orderId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+
+  @@map("mock_refunds")
+}

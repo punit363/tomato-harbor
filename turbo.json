@@ -66,6 +66,10 @@
       "cache": false,
       "env": ["ROUTING_COMPONENT_TEST_URL"]
     },
+    "test:mock-orders": {
+      "cache": false,
+      "env": ["MOCK_ORDERS_COMPONENT_TEST_URL"]
+    },
     "test:vectors": {
       "cache": false,
       "env": ["VECTOR_COMPONENT_TEST_URL"]

@@ -12,6 +12,7 @@
     "verification/budgets/**/*.ts",
     "verification/traces/**/*.ts",
     "verification/routing/**/*.ts",
+    "verification/mock-orders/**/*.ts",
     "verification/vectors/**/*.ts"
   ]
 }
