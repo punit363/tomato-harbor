@@ -53,15 +53,16 @@ const missingItem = (order: OwnedMockOrder, facts: EligibilityInput) => {
 
   const line = order.items.find((item) => item.lineId === facts.lineId);
 
-  if (
-    !line ||
-    facts.quantity > line.quantity ||
-    facts.quantity > Math.floor(order.totalPaise / line.unitPricePaise)
-  ) {
+  if (!line || facts.quantity > line.quantity) {
     return deny("escalate", "invalid_amount");
   }
 
-  return approve(facts.quantity * line.unitPricePaise, "missing_item");
+  const refundPaise = Math.min(
+    order.totalPaise,
+    facts.quantity * line.unitPricePaise,
+  );
+
+  return approve(refundPaise, "missing_item");
 };
 
 export const refundEligibility = (

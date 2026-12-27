@@ -224,6 +224,22 @@ test("confirmation fails closed when the quote changes, expires, or is supersede
 test("eligibility uses stored line value, rejects overclaims and respects policy priority", () => {
   const atDeadline = new Date(delivery.getTime() + 24 * 3_600_000);
 
+  const discountedOrder = { ...order, totalPaise: 20000 };
+
+  assert.deepEqual(
+    refundEligibility(discountedOrder, { ...missing, quantity: 2 }, atDeadline),
+    {
+      decision: "approve",
+      refundPaise: 20000,
+      reasonCode: "missing_item",
+    },
+  );
+  assert.equal(
+    refundEligibility(discountedOrder, { ...missing, quantity: 3 }, atDeadline)
+      .reasonCode,
+    "invalid_amount",
+  );
+
   assert.equal(
     refundEligibility(order, missing, atDeadline).refundPaise,
     14900,
