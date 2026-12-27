@@ -139,3 +139,8 @@ export {
   createExperimentReports,
   type ExperimentReports,
 } from "./experiment-reports.js";
+
+export {
+  createOperatorAnalytics,
+  type OperatorAnalytics,
+} from "./operator-analytics.js";

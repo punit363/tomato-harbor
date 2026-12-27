@@ -24,6 +24,13 @@ const routes = [
     methods: ["GET"],
     queries: ["teamId", "experimentId", "from", "to"],
   },
+  {
+    path: /^operator\/(team-spend|expensive-requests|cache)$/,
+    methods: ["GET"],
+    queries: ["teamId", "from", "to"],
+  },
+  { path: /^operator\/providers$/, methods: ["GET"], queries: [] },
+  { path: /^operator\/budgets$/, methods: ["GET"], queries: ["teamId"] },
   { path: /^pricing$/, methods: ["GET"], queries: [] },
   { path: /^pricing\/quote$/, methods: ["POST"], queries: [] },
   { path: new RegExp(`^teams/${uuid}/keys$`), methods: ["GET", "POST"] },

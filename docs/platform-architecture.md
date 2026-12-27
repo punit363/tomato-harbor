@@ -5,6 +5,7 @@ Tomato gives product teams one endpoint for OpenAI and Gemini. Caddy terminates 
 ```mermaid
 flowchart LR
   Client --> Caddy
+  MCP[MCP stdio process] -->|Read-only HTTPS| Caddy
   Caddy -->|Inference and judge hooks| Gateway
   Caddy -->|Web and admin proxy| Web
   Web -->|Admin API| Gateway
@@ -58,3 +59,5 @@ The [gateway contract](gateway-chat.md), [admin console](admin-console.md), [obs
 - **Recovery.** The local Compose deployment restores volumes and restarts exited processes. A single host still shares one infrastructure failure boundary. See [Compose setup](compose-stack.md) and [release verification](release-verification.md).
 
 See [model experiments](model-experiments.md) for the opt-in A/B and shadow settings and report endpoints.
+
+See [operator MCP](operator-mcp.md) for the local transport, credential scope and tool contracts.

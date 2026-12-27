@@ -1,3 +1,6 @@
+import { createOperatorRouter } from "./operator/operator.routes.js";
+import type { OperatorAnalytics } from "@tomato/database";
+import type { RedisCommands } from "./redis/redis.types.js";
 import type { ShadowPublisher } from "./experiments/shadow-queue.js";
 import { createExperimentRouter } from "./experiments/report.routes.js";
 import type { ExperimentReports } from "@tomato/database";
@@ -74,6 +77,7 @@ export const buildApp = (
   evaluations?: EvaluationApiStore,
   contestTeams?: ContestTeamStore,
   experiments?: { shadow?: ShadowPublisher; reports?: ExperimentReports },
+  operator?: { analytics?: OperatorAnalytics; redis?: RedisCommands },
 ): Express => {
   const app = express();
 
@@ -165,6 +169,15 @@ export const buildApp = (
       .json(traces.snapshot?.() ?? { configured: false });
   });
 
+  app.use(
+    "/api/admin/operator",
+    createOperatorRouter({
+      providers,
+      analytics: operator?.analytics,
+      redis: operator?.redis,
+      observability: observations,
+    }),
+  );
   app.use("/api/admin", createObservabilityRouter(observations));
 
   app.use(notFound);
