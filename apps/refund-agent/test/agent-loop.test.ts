@@ -43,6 +43,7 @@ const ask = (id: string, raw = "{}"): AgentTurn => ({
     ],
   },
 });
+
 const reply: AgentTurn = {
   finish_reason: "stop",
   message: { role: "assistant", content: "The order was delivered." },
@@ -87,6 +88,7 @@ test("SDK sends both turns through Tomato with a matched tool reply and preserve
       { headers: { "x-request-id": id } },
     );
   };
+
   const gateway = createAgentGateway(
     { origin: "http://127.0.0.1:4000", teamKey },
     transport,
@@ -116,6 +118,7 @@ test("eight completions cap the loop and the final unused tool call never execut
     ok: true,
     turn: ask("call-" + ++modelTurns),
   });
+
   const result = await runRefundAgent({
     ...input,
     gateway,
@@ -152,6 +155,7 @@ test("malformed arguments return a tool error and duplicate delivery cannot exec
       turn: ask("repeat", turns === 1 ? "invalid JSON" : "{}"),
     };
   };
+
   const result = await runRefundAgent({
     ...input,
     gateway,
@@ -225,6 +229,7 @@ test("the same conversation accepts clarification replies and shares the eight-t
       },
     };
   };
+
   const conversation = createRefundConversation({
     gateway,
     tools: [],

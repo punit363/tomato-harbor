@@ -21,6 +21,7 @@ const referenceId = () => randomBytes(16).toString("hex");
 
 export const createMockRefundActions = (db: PrismaClient) => ({
   getOrder: async (scope: OrderScope) => getMockOrderForCustomer(db, scope),
+
   issueRefund: ({
     orderId,
     customerId,
@@ -64,6 +65,7 @@ export const createMockRefundActions = (db: PrismaClient) => ({
 
       return { status: "issued" as const, refund };
     }),
+
   escalate: ({ orderId, customerId, sessionId, reason }: EscalationRequest) =>
     db.$transaction(async (tx) => {
       if (orderId) {

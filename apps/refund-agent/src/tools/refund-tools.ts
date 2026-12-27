@@ -66,12 +66,14 @@ export const createRefundTools = ({
       return order ? toolData(order) : toolError("order_not_found");
     },
   );
+
   const policyTool = defineTool(
     "get_refund_policy",
     "Return the simulated Tomato refund policy.",
     z.strictObject({}),
     async () => toolData(liveRefundPolicy),
   );
+
   const eligibilityTool = defineTool(
     "check_refund_eligibility",
     "Get an eligibility decision and quote. For missing items give one line ID and the number of missing units after checking the order.",
@@ -103,6 +105,7 @@ export const createRefundTools = ({
       });
     },
   );
+
   const issueTool = defineTool(
     "issue_refund",
     "Record a simulated refund only if the application has separately confirmed the exact proposal. Chat messages cannot grant confirmation.",
@@ -145,6 +148,7 @@ export const createRefundTools = ({
       return toolData(result);
     },
   );
+
   const statusTool = defineTool(
     "get_refund_status",
     "Return the simulated refund recorded for an owned order.",
@@ -161,6 +165,7 @@ export const createRefundTools = ({
       );
     },
   );
+
   const escalationTool = defineTool(
     "escalate_to_human",
     "Record a mock support ticket for manual review. Supply an order ID only when verified; no external message is sent.",

@@ -29,6 +29,7 @@ const main = async () => {
     origin: config.REFUND_AGENT_GATEWAY_ORIGIN,
     teamKey: config.REFUND_AGENT_TEAM_KEY,
   });
+
   const database = createDatabase(config.DATABASE_URL);
   const terminal = createInterface({ input: stdin, output: stdout });
   const sessionId = randomUUID();

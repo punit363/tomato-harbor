@@ -65,6 +65,7 @@ const fixture = () => {
         : { status: "order_not_found" };
     },
   };
+
   const tools = createRefundTools({
     actions,
     customerId: "demo-alex",

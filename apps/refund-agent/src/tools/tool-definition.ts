@@ -5,6 +5,7 @@ export const toolError = (code: string): AgentToolResult => ({
   ok: false,
   code,
 });
+
 export const toolData = (data: unknown): AgentToolResult => ({
   ok: true,
   data,
