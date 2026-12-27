@@ -37,6 +37,11 @@ export {
   type KeyMaterial,
 } from "./identity.js";
 
+export {
+  createContestTeamStore,
+  type ContestTeamStore,
+} from "./contest-teams.js";
+
 export { createBudgetStore } from "./budgets/budget.store.js";
 export {
   BudgetError,

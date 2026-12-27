@@ -50,7 +50,10 @@ export const createAuthenticationMiddleware =
       return authenticationFailure(reply, 503, "authentication_unavailable");
     }
 
-    if (!request.identity)
+    if (
+      !request.identity ||
+      (request.identity.contest && !config.ENABLE_EVAL_HOOKS)
+    )
       return authenticationFailure(reply, 401, "invalid_api_key");
 
     next();

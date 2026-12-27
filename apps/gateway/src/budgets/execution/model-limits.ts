@@ -33,7 +33,7 @@ export const modelLimitsSchema = z
 export type ModelLimits = z.infer<typeof modelLimitsSchema>;
 
 export const planBudgetAttempt = (
-  provider: LLMProvider,
+  provider: Pick<LLMProvider, "name" | "model">,
   request: ChatRequest,
   catalog?: PricingCatalog,
   limits?: ModelLimits,

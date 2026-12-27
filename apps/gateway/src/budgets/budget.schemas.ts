@@ -7,7 +7,7 @@ const tokenLimit = z
   .regex(/^(0|[1-9]\d{0,18})$/)
   .transform(BigInt)
   .refine((value) => value <= maximum);
-const inrLimit = z
+export const inrLimit = z
   .string()
   .regex(/^(0|[1-9]\d{0,9})(\.\d{1,9})?$/)
   .transform(decimalUnits)
