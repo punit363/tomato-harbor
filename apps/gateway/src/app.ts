@@ -1,4 +1,7 @@
-import { createEvaluationRunsRouter } from "./routes/evaluation-runs.routes.js";
+import {
+  createAdminEvaluationReadsRouter,
+  createEvaluationRunsRouter,
+} from "./routes/evaluation-runs.routes.js";
 import type { EvaluationApiStore } from "@tomato/database";
 import type { PromptTemplateStore } from "@tomato/database";
 import { createPromptTemplateRouter } from "./routes/prompt-templates.routes.js";
@@ -116,6 +119,10 @@ export const buildApp = (
   );
   app.use("/v1", createIdentityRouter());
   app.use("/v1", createEvaluationRunsRouter(evaluations, providers));
+  app.use(
+    "/api/admin/teams/:teamId/evaluations",
+    createAdminEvaluationReadsRouter(evaluations),
+  );
   app.use(
     "/v1",
     createChatRouter(

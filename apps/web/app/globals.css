@@ -308,3 +308,44 @@ form p[role="status"] {
     text-align: right;
   }
 }
+
+.filter-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 12px;
+}
+.filter-row label {
+  min-width: min(240px, 100%);
+  margin-bottom: 0;
+}
+.filter-row .checkbox-field {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-block: 12px;
+}
+.checkbox-field input {
+  width: auto;
+}
+.table-action {
+  margin-top: 16px;
+}
+.metrics > div {
+  min-width: 0;
+  border-bottom: 1px solid var(--line);
+}
+.metrics strong {
+  overflow-wrap: anywhere;
+}
+.case-details {
+  border-top: 1px solid var(--line);
+  padding: 12px 0;
+  overflow-x: auto;
+}
+.case-details > small {
+  margin-block: 8px;
+}
+.case-mismatch {
+  background: #fff4e7;
+}

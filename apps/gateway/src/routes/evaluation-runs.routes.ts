@@ -70,3 +70,17 @@ export const createEvaluationRunsRouter = (
 
   return router;
 };
+
+export const createAdminEvaluationReadsRouter = (
+  store?: EvaluationApiStore,
+) => {
+  const router = Router({ mergeParams: true });
+
+  router.get("/", evaluationRunsController("list", store, [], "admin"));
+  router.get(
+    "/:runId/report",
+    evaluationRunsController("report", store, [], "admin"),
+  );
+
+  return router;
+};

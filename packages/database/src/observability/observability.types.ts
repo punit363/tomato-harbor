@@ -22,6 +22,9 @@ export interface TrafficSummary {
   errorRate: number | null;
   p50Ms: number | null;
   p95Ms: number | null;
+  fallbackAttempts?: string;
+  routingSamples?: string;
+  fallbackRate?: number | null;
 }
 
 export interface SpendTotals {

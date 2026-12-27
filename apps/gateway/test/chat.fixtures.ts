@@ -123,6 +123,7 @@ export const chatFixture = (
     },
   },
   evaluations?: EvaluationApiStore,
+  adminKey?: string,
 ) => {
   const key = generateKey();
   const unused = async (): Promise<never> => {
@@ -146,6 +147,7 @@ export const chatFixture = (
     buildApp(
       readConfig({
         LOG_LEVEL: "silent",
+        ADMIN_API_KEY: adminKey,
         ENABLE_EVAL_HOOKS: String(enableEvaluationHooks),
         ...(providers.length && budgetConfig
           ? {

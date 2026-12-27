@@ -123,13 +123,24 @@ export const createObservabilityStore = (
 
       return read(async (tx) => {
         const traffic = await tx.$queryRaw<TrafficSummary[]>(Prisma.sql`
-          ${terminalRequests(input)}
+          ${terminalRequests(input)},
+          routing AS (
+            SELECT event,
+              jsonb_typeof(event->'fallbackAttempted') = 'boolean'
+              AND jsonb_typeof(event->'routeAttempts') = 'number'
+              AND event->'routeAttempts' > '0'::jsonb AS routed
+            FROM terminal
+          )
           SELECT COUNT(*)::text AS requests,
             COUNT(*) FILTER (WHERE event->>'status' = 'success')::text AS successes,
             COUNT(*) FILTER (WHERE event->>'status' = 'error')::text AS errors,
             COUNT(*) FILTER (WHERE event->>'status' = 'cancelled')::text AS cancellations,
             (COUNT(*) FILTER (WHERE event->>'status' = 'error'))::double precision
               / NULLIF(COUNT(*), 0) AS "errorRate",
+            COUNT(*) FILTER (WHERE routed AND event->'fallbackAttempted' = 'true'::jsonb)::text AS "fallbackAttempts",
+            COUNT(*) FILTER (WHERE routed)::text AS "routingSamples",
+            (COUNT(*) FILTER (WHERE routed AND event->'fallbackAttempted' = 'true'::jsonb))::double precision
+              / NULLIF(COUNT(*) FILTER (WHERE routed), 0) AS "fallbackRate",
             COUNT(*) FILTER (WHERE jsonb_typeof(event->'durationMs') = 'number')::text AS "latencySamples",
             percentile_cont(0.50) WITHIN GROUP (ORDER BY
               CASE WHEN jsonb_typeof(event->'durationMs') = 'number'
@@ -137,7 +148,7 @@ export const createObservabilityStore = (
             percentile_cont(0.95) WITHIN GROUP (ORDER BY
               CASE WHEN jsonb_typeof(event->'durationMs') = 'number'
                 THEN (event->>'durationMs')::double precision END) AS "p95Ms"
-          FROM terminal
+          FROM routing
         `);
         const spend = await tx.$queryRaw<SpendTotals[]>(Prisma.sql`
           SELECT ${spendColumns} FROM budget_settlements WHERE ${settlementFilter(input)}

@@ -1,10 +1,11 @@
 "use client";
 import Link from "next/link";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { adminApi } from "./api";
 import { TeamsPanel } from "./teams-panel";
 import { KeysPanel } from "./keys-panel";
 import { SettingsPanel } from "./settings-panel";
+import { EvaluationPanel } from "./evaluation-panel";
 import { AnalyticsPanel } from "./analytics-panel";
 
 const sections = [
@@ -15,6 +16,7 @@ const sections = [
   "Guardrails",
   "Cache",
   "Analytics",
+  "Evaluations",
 ] as const;
 type Section = (typeof sections)[number];
 
@@ -22,9 +24,10 @@ export const AdminConsole = () => {
   const [key, setKey] = useState("");
   const [draftKey, setDraftKey] = useState("");
   const [team, setTeam] = useState("");
-  const [section, setSection] = useState<Section>("Teams");
+  const [section, setSection] = useState<Section>("Analytics");
   const [generation, setGeneration] = useState(0);
-  const api = adminApi(key);
+  const api = useMemo(() => adminApi(key), [key]);
+  const validTeam = /^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(team);
   const select = (id: string) => {
     setTeam(id);
     setSection("Budgets");
@@ -123,14 +126,20 @@ export const AdminConsole = () => {
                       onChange={(event) => {
                         setTeam(event.target.value);
                       }}
-                      placeholder="Select a team or enter its UUID"
+                      placeholder={
+                        section === "Analytics"
+                          ? "All teams when blank"
+                          : "Select a team or enter its UUID"
+                      }
                     />
                   </label>
                 </section>
               )}
               {section === "Teams" ? (
                 <TeamsPanel api={api} select={select} />
-              ) : !/^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(team) ? (
+              ) : section === "Analytics" && (!team || validTeam) ? (
+                <AnalyticsPanel api={api} team={team} />
+              ) : !validTeam ? (
                 <section className="panel">
                   <p>Select a team from Teams to continue.</p>
                 </section>
@@ -138,8 +147,8 @@ export const AdminConsole = () => {
                 <div key={team}>
                   {section === "API keys" ? (
                     <KeysPanel api={api} team={team} />
-                  ) : section === "Analytics" ? (
-                    <AnalyticsPanel api={api} team={team} />
+                  ) : section === "Evaluations" ? (
+                    <EvaluationPanel api={api} team={team} />
                   ) : (
                     <SettingsPanel
                       key={section}

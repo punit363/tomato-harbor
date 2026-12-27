@@ -515,3 +515,5 @@ Cache TTL and semantic similarity can be configured through the existing admin A
 The [24-case refund dataset](docs/evaluation-dataset.md) provides versioned synthetic inputs and expected outcomes. [Asynchronous evaluation runs](docs/asynchronous-evaluations.md) pin prompt/model versions, queue durable jobs and execute through the gateway using `apps/eval-worker`. See that guide for APIs, setup, bounded spending, recovery and unknown-cost semantics. Accuracy scoring and measured two-model comparisons remain subsequent work.
 
 [Deterministic scoring](docs/evaluation-scoring.md) grades each run without dropping failed/uncertain cases. [The two-prompt/two-model runbook](docs/refund-comparison.md) supplies an offline preflight, private setup receipt, idempotent launch and report export with an explicit low-cost cap. Merged tooling does not imply a live experiment has been executed.
+
+The [operations dashboard guide](docs/operations-dashboard.md) covers live traffic and spending views, team-scoped evaluation comparisons and case details.
