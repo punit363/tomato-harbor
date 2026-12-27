@@ -17,6 +17,17 @@ The verifier creates its own PostgreSQL and Redis containers with random names a
 - **Worker recovery** gives one Redis entry in each queue to a consumer, disconnects that consumer and advances the idle time of its pending entries. Replacement worker instances use the real reclaim and acknowledgement paths. Both groups go from `lag=1, pending=0` to `lag=0, pending=1` and finally to `lag=0, pending=0`. A replay of the same trace produces one database record. The evaluation fixture uses a run ID with no matching record, so it exercises safe acknowledgement without launching inference.
 - **Concurrency** requires valid SSE content and `[DONE]` from every successful stream. Run results are emitted as JSON.
 
+## Current local Compose rehearsal
+
+On 27 December 2026, the tree at `3b2edfc0f50315c91aa3e781443b602894930b78` built with locked dependencies and passed an isolated Linux arm64 Compose rehearsal. Image ID: `sha256:bfaf229c8e2a7f2429e7101fb9cab865df0dfa111b6ce0478919a9c1ad121d2d`.
+
+- All eight long-running services were healthy after migrations. Only Caddy published host ports. PostgreSQL and Redis each joined a private network.
+- The local CA verified HTTPS for the gateway and refund routes. The HTTP listener returned a redirect. PostgreSQL, Redis, and the local CA persisted after sequential container recreation.
+- Terminating the trace worker process caused its container to restart and recover. In a separate stream fixture, Caddy delivered the first SSE event while the upstream held the second event and forwarded the client disconnect.
+- The gateway judge fixture exercised both forced fallback directions, usage frames, tool-call continuation, and settlement of 24 synthetic tokens. The rehearsal used fixture credentials and made zero paid inference requests.
+
+[Compose setup](compose-stack.md) · [Public deployment gate](https://github.com/punit363/tomato-harbor/issues/102)
+
 ## Contest evaluation hooks
 
 Keep `ENABLE_EVAL_HOOKS=false` in the normal stack. In the private Compose environment file, set it to `true` for the judging window and set limits that fit the approved spending envelope. Recreate the gateway to pick up configuration changes.
@@ -45,6 +56,17 @@ bun --env-file=.env infrastructure/verification/provider-access.ts
 This read-only command uses each configured key for the provider's Models API. With model IDs present it requests model metadata and checks for matching pricing and reservation policies. It prints sanitized statuses and exits nonzero when preflight is incomplete. It sends zero inference requests. An accessible catalog confirms a credential reached the provider, while deployment and real per-model inference remain separate checks. [OpenAI Models API](https://developers.openai.com/api/reference/resources/models/methods/list/) · [Gemini Models API](https://aistudio.google.com/api-reference/models)
 
 On December 27, 2026, both configured credentials returned HTTP 200 for their catalogs. Chat model IDs, pricing, and verified reservation ceilings were unset. Actual accounting and budget rejection were verified with the local deterministic providers; provider inference spend for this work was $0.
+
+### Worked allocation check
+
+For the live-comparison profile, an ordinary text completion that omits the output limit reserves capacity for up to 2,048 output tokens and the verified full input ceiling. The offline check used the gateway's existing reservation and quote functions, with cached input assumed to be zero.
+
+| Request output cap   | OpenAI GPT-5.4 nano | Gemini 3.1 Flash-Lite | One hold on each provider |
+| -------------------- | ------------------: | --------------------: | ------------------------: |
+| Explicit 512 tokens  |            ₹8.06400 |             ₹26.29120 |                 ₹34.35520 |
+| Default 2,048 tokens |            ₹8.25600 |             ₹26.52160 |                 ₹34.77760 |
+
+A fresh ₹30 team allocation admits one standard request on either provider. If one attempt retains an unsettled hold, that allocation cannot also admit the other provider at the same cap. An illustrative ₹40 team allocation admits one standard attempt per provider even while the first hold remains. Four such allocations consume ₹160 of cumulative contest capacity. Earlier spending, additional retries or concurrent calls can still exhaust a team. The numbers are modeled ledger limits for the exact price snapshot. Keep the deployment's hooks and total allowance at their configured values until the actual remaining spend is verified.
 
 ## Inspect deployed Compose queue state
 
