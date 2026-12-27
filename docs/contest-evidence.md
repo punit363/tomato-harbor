@@ -36,4 +36,4 @@ This release candidate freezes feature scope at tasks 5.21–5.30. Release block
 | Public deployment            | Authorized hostname, trusted TLS, public routes and contest hook contract observed                                    |
 | Submission                   | Repository URL, verified deployment URL, and honest demo evidence included in the portal                              |
 
-Fixture verification and preparation can finish before deployment. Keep release blockers explicitly visible. [Set up the candidate](contest-setup.md) · [Walkthrough](contest-demo.md)
+The [submission handoff](submission-handoff.md) collects the portal material, evidence gates and bounded monitoring command. Fixture verification and preparation can finish before deployment. Keep release blockers explicitly visible. [Set up the candidate](contest-setup.md) · [Walkthrough](contest-demo.md)
