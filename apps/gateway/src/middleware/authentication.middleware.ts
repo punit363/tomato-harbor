@@ -1,9 +1,17 @@
+import { isOperatorRead } from "../operator/paths.js";
 import { timingSafeEqual } from "node:crypto";
 import type { RequestHandler } from "express";
 import type { IdentityStore } from "@tomato/database";
 import type { GatewayConfig } from "../config.js";
 import { digestKey } from "../services/api-keys.service.js";
 import { authenticationFailure } from "../utils/responses.js";
+
+const matches = (token: string, configured: string | undefined) =>
+  !!configured &&
+  timingSafeEqual(
+    Buffer.from(digestKey(token), "hex"),
+    Buffer.from(digestKey(configured), "hex"),
+  );
 
 const bearer = (value: string | undefined) =>
   value?.match(/^Bearer ([^\s,]+)$/i)?.[1];
@@ -19,15 +27,15 @@ export const createAuthenticationMiddleware =
     const token = bearer(request.headers.authorization);
 
     if (role === "admin") {
-      if (!config.ADMIN_API_KEY)
+      const operator = isOperatorRead(request.method, request.path);
+      const readKey = operator ? config.MCP_READ_API_KEY : undefined;
+
+      if (!config.ADMIN_API_KEY && !readKey)
         return authenticationFailure(reply, 503, "admin_not_configured");
 
       if (
         !token ||
-        !timingSafeEqual(
-          Buffer.from(digestKey(token), "hex"),
-          Buffer.from(digestKey(config.ADMIN_API_KEY), "hex"),
-        )
+        (!matches(token, config.ADMIN_API_KEY) && !matches(token, readKey))
       )
         return authenticationFailure(reply, 401, "invalid_api_key");
 

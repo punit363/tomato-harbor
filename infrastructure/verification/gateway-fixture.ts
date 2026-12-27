@@ -9,6 +9,8 @@ import {
   createDatabase,
   createIdentityStore,
   createExperimentReports,
+  createOperatorAnalytics,
+  createObservabilityStore,
   createRoutingStore,
   createTopicPolicyStore,
 } from "../../packages/database/dist/index.js";
@@ -56,6 +58,9 @@ const buildConfig = (enabled: boolean, experiments?: ExperimentSettings) =>
       : undefined,
     ADMIN_API_KEY: experiments
       ? "synthetic-test-administrator-key-only"
+      : undefined,
+    MCP_READ_API_KEY: experiments
+      ? "synthetic-operator-read-credential-only"
       : undefined,
     PRICING_CONFIG_JSON: JSON.stringify({
       label: "release-fixture",
@@ -181,7 +186,7 @@ export const openFixture = async (
     createRedisRateLimitStore(redis),
     budget,
     traces,
-    undefined,
+    experiments ? createObservabilityStore(db.db) : undefined,
     createRoutingStore(db.db),
     createTopicPolicyStore(db.db),
     undefined,
@@ -196,6 +201,9 @@ export const openFixture = async (
           shadow: createShadowPublisher(redis),
           reports: createExperimentReports(db.db),
         }
+      : undefined,
+    experiments
+      ? { analytics: createOperatorAnalytics(db.db), redis }
       : undefined,
   );
   const server = createServer((request, response) => {
@@ -256,6 +264,7 @@ export const openFixture = async (
     identity,
     traces,
     adminKey: config.ADMIN_API_KEY,
+    operatorKey: config.MCP_READ_API_KEY,
     request: (
       path: string,
       options: {

@@ -6,6 +6,7 @@ import { createServer } from "node:http";
 import {
   createBudgetStore,
   createExperimentReports,
+  createOperatorAnalytics,
   createContestTeamStore,
   createDatabase,
   createIdentityStore,
@@ -89,6 +90,10 @@ const main = async () => {
     {
       shadow: shadowRedis ? createShadowPublisher(shadowRedis) : undefined,
       reports: database ? createExperimentReports(database.db) : undefined,
+    },
+    {
+      analytics: database ? createOperatorAnalytics(database.db) : undefined,
+      redis: traceRedis,
     },
   );
   const server = createServer({ requestTimeout: 30_000 }, app);
