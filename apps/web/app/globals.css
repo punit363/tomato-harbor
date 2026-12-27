@@ -422,3 +422,11 @@ form p[role="status"] {
 .trace-event-ids span {
   display: block;
 }
+
+.refund-demo-link {
+  display: inline-block;
+  padding: 9px 12px;
+  font-size: 14px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
