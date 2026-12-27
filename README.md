@@ -30,6 +30,8 @@ References: [Bun with Next.js](https://bun.sh/guides/ecosystem/nextjs), [Bun wit
 
 ## Full stack with Docker Compose
 
+See the [platform architecture and API map](docs/platform-architecture.md) and the [streaming benchmark](docs/benchmarks/gateway-streaming.md).
+
 The [local Compose guide](docs/compose-stack.md) covers the shared Bun image, Caddy HTTPS, persistent stores and startup checks for the gateway, web console, refund agent and both workers. The stack binds its HTTPS proxy to loopback by default.
 
 ## Local infrastructure

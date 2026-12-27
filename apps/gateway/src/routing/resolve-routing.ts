@@ -16,6 +16,7 @@ export const resolveRouting = async (input: {
   request: ChatRequest;
   providers: readonly LLMProvider[];
   store?: RoutingStore;
+  snapshot?: { revision: number; config: unknown } | null;
   catalog?: PricingCatalog;
   limits?: ModelLimits;
   signal?: AbortSignal;
@@ -29,13 +30,17 @@ export const resolveRouting = async (input: {
 
   if (!input.store) throw new RoutingError("routing_unavailable", 503);
 
-  const saved = await input.store.get(input.teamId).catch(() => {
-    throw new RoutingError("routing_unavailable", 503);
-  });
+  const saved =
+    input.snapshot === undefined
+      ? await input.store.get(input.teamId).catch(() => {
+          throw new RoutingError("routing_unavailable", 503);
+        })
+      : (input.snapshot ?? { revision: 0, config: null });
 
   input.signal?.throwIfAborted();
 
-  if (!saved) throw new RoutingError("routing_unavailable", 503);
+  if (!saved || !Number.isInteger(saved.revision) || saved.revision < 0)
+    throw new RoutingError("routing_unavailable", 503);
 
   const parsed =
     saved.config === null

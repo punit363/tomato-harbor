@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from "node:async_hooks";
 import { createServer } from "node:http";
 import {
   createBudgetStore,
@@ -16,6 +17,12 @@ import { createGatewayRedis } from "../../apps/gateway/src/redis/redis-client.js
 import { generateKey } from "../../apps/gateway/src/services/api-keys.service.js";
 
 const delayMs = 120;
+interface StreamProbe {
+  received: number;
+  providerStart?: number;
+  firstChunk?: number;
+}
+
 const rates = ["openai", "gemini"].map((provider) => ({
   provider,
   model: `${provider}-fixture`,
@@ -56,7 +63,14 @@ export const openFixture = async (
   databaseUrl: string,
   redisUrl: string,
   enabled = true,
+  measureStreams = false,
+  legacyPolicyReads = false,
 ) => {
+  const timing = new AsyncLocalStorage<StreamProbe>();
+  const streamTimings = new Map<
+    string,
+    { gatewayMs: number; providerMs: number }
+  >();
   const config = buildConfig(enabled);
   const db = createDatabase(databaseUrl);
   const redis = createGatewayRedis(redisUrl);
@@ -102,8 +116,15 @@ export const openFixture = async (
         };
 
         try {
+          const sample = timing.getStore();
+
+          if (sample) sample.providerStart = performance.now();
+
           await Bun.sleep(delayMs);
           signal?.throwIfAborted();
+
+          if (sample) sample.firstChunk = performance.now();
+
           yield {
             ...chunk,
             choices: [
@@ -136,7 +157,9 @@ export const openFixture = async (
   });
   const app = buildApp(
     config,
-    identity,
+    legacyPolicyReads
+      ? { ...identity, authenticate: (digest) => identity.authenticate(digest) }
+      : identity,
     providers,
     createRedisCircuitStore(redis),
     createRedisRateLimitStore(redis),
@@ -153,7 +176,40 @@ export const openFixture = async (
     undefined,
     createContestTeamStore(db.db),
   );
-  const server = createServer(app);
+  const server = createServer((request, response) => {
+    if (!measureStreams || !request.headers["x-tomato-fixture-timing"]) {
+      app(request, response);
+
+      return;
+    }
+
+    const sample: StreamProbe = { received: performance.now() };
+    const originalWrite = response.write.bind(response);
+
+    response.write = ((...args: Parameters<typeof response.write>) => {
+      const id = response.getHeader("x-request-id");
+
+      if (
+        typeof id === "string" &&
+        !streamTimings.has(id) &&
+        sample.providerStart !== undefined &&
+        sample.firstChunk !== undefined
+      ) {
+        streamTimings.set(id, {
+          gatewayMs:
+            sample.providerStart -
+            sample.received +
+            performance.now() -
+            sample.firstChunk,
+          providerMs: sample.firstChunk - sample.providerStart,
+        });
+      }
+
+      return originalWrite(...args);
+    }) as typeof response.write;
+
+    timing.run(sample, () => app(request, response));
+  });
 
   await new Promise<void>((resolve, reject) => {
     server.once("error", reject);
@@ -166,6 +222,13 @@ export const openFixture = async (
   return {
     origin,
     calls,
+    takeTiming: (requestId: string) => {
+      const sample = streamTimings.get(requestId);
+
+      streamTimings.delete(requestId);
+
+      return sample;
+    },
     db: db.db,
     budget,
     identity,
@@ -176,10 +239,12 @@ export const openFixture = async (
         body?: unknown;
         method?: string;
         chaos?: string;
+        timing?: boolean;
       } = {},
     ) => {
       const headers: Record<string, string> = {};
 
+      if (options.timing) headers["x-tomato-fixture-timing"] = "1";
       if (options.key) headers.authorization = `Bearer ${options.key}`;
       if (options.chaos)
         headers["x-tomato-chaos"] = `fail-provider=${options.chaos}`;
