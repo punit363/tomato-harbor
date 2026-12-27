@@ -147,3 +147,43 @@ test("private environment preserves JSON values and rejects dotenv injection", (
   assert.throws(() => comparisonEnvironment({ MODEL: "bad\nINJECTED=value" }));
   assert.throws(() => comparisonEnvironment({ MODEL: "quote'value" }));
 });
+
+test("comparison credentials require HTTPS off loopback at both plan and transport boundaries", async () => {
+  const config = await comparisonConfig();
+  let calls = 0;
+  const network = async () => {
+    calls += 1;
+
+    return Response.json({ ok: true });
+  };
+
+  for (const origin of [
+    "http://stage.example.test",
+    "http://localhost.example.test",
+    "http://192.0.2.10",
+  ]) {
+    await assert.rejects(prepareComparison({ ...config, origin }), {
+      message: "Invalid comparison configuration",
+    });
+    assert.throws(() => comparisonHttp(origin, network), {
+      message: "Invalid comparison API origin",
+    });
+  }
+
+  assert.equal(calls, 0);
+  assert.deepEqual(
+    await comparisonHttp("http://127.0.0.1:4010", network)(
+      "/healthz",
+      "synthetic",
+    ),
+    { ok: true },
+  );
+  assert.deepEqual(
+    await comparisonHttp("https://stage.example.test", network)(
+      "/healthz",
+      "synthetic",
+    ),
+    { ok: true },
+  );
+  assert.equal(calls, 2);
+});

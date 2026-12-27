@@ -1,19 +1,27 @@
+import { parseComparisonOrigin } from "./origin.js";
+
 export type ComparisonTransport = (
   url: URL,
   init: RequestInit,
 ) => Promise<Response>;
 
-export const comparisonHttp =
-  (origin: string, transport: ComparisonTransport = fetch) =>
-  async (
+export const comparisonHttp = (
+  origin: string,
+  transport: ComparisonTransport = fetch,
+) => {
+  const base = parseComparisonOrigin(origin);
+
+  if (!base) throw new Error("Invalid comparison API origin");
+
+  return async (
     path: string,
     token: string,
     method = "GET",
     payload?: unknown,
   ): Promise<unknown> => {
-    const url = new URL(path, origin);
+    const url = new URL(path, base);
 
-    if (url.origin !== new URL(origin).origin || !path.startsWith("/"))
+    if (url.origin !== base.origin || !path.startsWith("/"))
       throw new Error("Invalid comparison API path");
 
     try {
@@ -72,3 +80,4 @@ export const comparisonHttp =
       );
     }
   };
+};

@@ -105,8 +105,14 @@ export const openFixture = async (
     return {
       name,
       model,
-      complete: async () => {
+      complete: async (request) => {
         calls[name] += 1;
+
+        const issueToolCall =
+          request.tools?.some(
+            (tool) =>
+              tool.type === "function" && tool.function.name === "lookup_order",
+          ) && !request.messages.some((message) => message.role === "tool");
 
         return {
           id: "fixture",
@@ -117,8 +123,24 @@ export const openFixture = async (
           choices: [
             {
               index: 0,
-              message: { role: "assistant", content: "Fixture", refusal: null },
-              finish_reason: "stop",
+              message: issueToolCall
+                ? {
+                    role: "assistant",
+                    content: null,
+                    refusal: null,
+                    tool_calls: [
+                      {
+                        id: "fixture-lookup",
+                        type: "function",
+                        function: {
+                          name: "lookup_order",
+                          arguments: '{"id":"DEMO-1001"}',
+                        },
+                      },
+                    ],
+                  }
+                : { role: "assistant", content: "Fixture", refusal: null },
+              finish_reason: issueToolCall ? "tool_calls" : "stop",
               logprobs: null,
             },
           ],

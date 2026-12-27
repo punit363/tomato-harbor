@@ -40,7 +40,11 @@ bun run --cwd apps/gateway comparison preflight ../../experiments/refund-compari
 bun run --cwd apps/gateway comparison write-env ../../experiments/refund-comparison/config.json
 ```
 
-Preflight is offline and makes no HTTP requests. `write-env` creates `.comparison/runtime.env` once, mode 0600, without printing its generated administrator key. It does not overwrite root `.env` or existing private files, start services or change databases. The command loads root `.env` first and the private overlay second. Treat the directory as secret because receipts/runtime configuration contain platform access credentials. Database/provider credentials remain in the existing environment unless explicitly overridden locally.
+Preflight is offline and makes no HTTP requests. To check visibility of the exact plan model IDs using the existing provider keys, run `bun --env-file=.env infrastructure/verification/provider-access.ts --plan experiments/refund-comparison/config.json` from the repository root. It uses read-only metadata endpoints, checks the returned model identity, and reports deployed configuration separately from plan compatibility. It sends zero inference requests. Metadata access alone does not establish quota, generation support or ability to complete the 96-case run.
+
+The comparison API origin accepts HTTPS or HTTP on loopback. The CLI checks this while building the plan and again before attaching the bearer credential.
+
+`write-env` creates `.comparison/runtime.env` once, mode 0600, without printing its generated administrator key. It does not overwrite root `.env` or existing private files, start services or change databases. The command loads root `.env` first and the private overlay second. Treat the directory as secret because receipts/runtime configuration contain platform access credentials. Database/provider credentials remain in the existing environment unless explicitly overridden locally.
 
 Use a dedicated local PostgreSQL database for this experiment. Apply migrations against that isolated database and put its URL in the private overlay before starting services. Do not migrate an unrelated deployment merely to run the benchmark. Preserve the database until results and traces are exported.
 
