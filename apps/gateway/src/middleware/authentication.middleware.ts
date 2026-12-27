@@ -45,7 +45,12 @@ export const createAuthenticationMiddleware =
       return authenticationFailure(reply, 503, "authentication_unavailable");
 
     try {
-      request.identity = (await store.authenticate(digestKey(token))) ?? null;
+      const chat =
+        request.method === "POST" &&
+        /^\/chat\/completions\/?$/i.test(request.path);
+
+      request.identity =
+        (await store.authenticate(digestKey(token), chat)) ?? null;
     } catch {
       return authenticationFailure(reply, 503, "authentication_unavailable");
     }

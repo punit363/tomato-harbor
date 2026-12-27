@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import type { GatewayFixture } from "./gateway-fixture.js";
 
 const levels = [1, 10, 25, 50];
-const waves = 3;
+const waves = 5;
 
 const percentiles = (values: number[]) => {
   const sorted = values.toSorted((left, right) => left - right);
@@ -16,6 +16,7 @@ const streamOnce = async (fixture: GatewayFixture, key: string) => {
   const start = performance.now();
   const response = await fixture.request("/v1/chat/completions", {
     key,
+    timing: true,
     body: {
       model: "openai-fixture",
       stream: true,
@@ -50,7 +51,15 @@ const streamOnce = async (fixture: GatewayFixture, key: string) => {
   assert.match(output, /"content":" second"/);
   assert.ok(output.endsWith("data: [DONE]\n\n"));
 
-  return { firstEventMs: firstEventMs!, totalMs: performance.now() - start };
+  const timing = fixture.takeTiming(response.headers.get("x-request-id") ?? "");
+
+  assert.ok(timing);
+
+  return {
+    ...timing,
+    firstEventMs: firstEventMs!,
+    totalMs: performance.now() - start,
+  };
 };
 
 export const benchmarkStreams = async (fixture: GatewayFixture) => {
@@ -59,8 +68,9 @@ export const benchmarkStreams = async (fixture: GatewayFixture) => {
   const measurements = [];
 
   for (const concurrency of levels) {
-    const key = await fixture.regularKey();
-    const secondKey = concurrency === 50 ? await fixture.regularKey() : key;
+    const keys = await Promise.all(
+      Array.from({ length: waves }, () => fixture.regularKey()),
+    );
     const results: Awaited<ReturnType<typeof streamOnce>>[] = [];
     const start = performance.now();
     let failures = 0;
@@ -68,8 +78,8 @@ export const benchmarkStreams = async (fixture: GatewayFixture) => {
     fixture.calls.peak = 0;
 
     for (let wave = 0; wave < waves; wave++) {
-      // Keep every wave below 120 requests per key while exercising the RPM path.
-      const waveKey = wave === 2 ? secondKey : key;
+      // Each wave shares a team budget and an RPM bucket.
+      const waveKey = keys[wave]!;
       const streamed = await Promise.allSettled(
         Array.from({ length: concurrency }, () => streamOnce(fixture, waveKey)),
       );
@@ -90,6 +100,12 @@ export const benchmarkStreams = async (fixture: GatewayFixture) => {
       peakFixtureStreams: fixture.calls.peak,
       firstEventMs: results.length
         ? percentiles(results.map((item) => item.firstEventMs))
+        : null,
+      gatewayMs: results.length
+        ? percentiles(results.map((item) => item.gatewayMs))
+        : null,
+      providerMs: results.length
+        ? percentiles(results.map((item) => item.providerMs))
         : null,
       totalMs: results.length
         ? percentiles(results.map((item) => item.totalMs))

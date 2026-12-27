@@ -14,6 +14,7 @@ export const enforceTopics = async (
   teamId: string,
   store?: TopicPolicyStore,
   signal?: AbortSignal,
+  snapshot?: { revision: number; config: unknown } | null,
 ) => {
   signal?.throwIfAborted();
   assertTextBillingProfile(request);
@@ -27,32 +28,35 @@ export const enforceTopics = async (
     };
 
   try {
-    if (!store) throw new Error("No topic policy storage");
-
-    const saved = await store.get(teamId);
+    const saved = snapshot === undefined ? await store?.get(teamId) : undefined;
+    const revision =
+      snapshot === undefined ? saved?.revision : (snapshot?.revision ?? 0);
+    const config =
+      snapshot === undefined
+        ? { schemaVersion: 1, topics: saved?.topics }
+        : snapshot === null
+          ? { schemaVersion: 1, topics: [] }
+          : snapshot.config;
 
     signal?.throwIfAborted();
 
     if (
-      !saved ||
-      saved.teamId !== teamId ||
-      !Number.isInteger(saved.revision) ||
-      saved.revision < 0 ||
-      saved.revision > 2147483647
+      (snapshot === undefined && saved?.teamId !== teamId) ||
+      revision === undefined ||
+      !Number.isInteger(revision) ||
+      revision < 0 ||
+      revision > 2147483647
     )
       throw new Error("Invalid topic policy snapshot");
 
-    const policy = topicPolicySchema.safeParse({
-      schemaVersion: 1,
-      topics: saved.topics,
-    });
+    const policy = topicPolicySchema.safeParse(config);
 
     if (!policy.success) throw new Error("Invalid topic policy configuration");
 
     if (trace)
       trace.topics = {
         topicsVersion: TOPIC_MATCH_VERSION,
-        topicsRevision: saved.revision,
+        topicsRevision: revision,
         topicsStatus: "rejected",
       };
 
@@ -62,7 +66,7 @@ export const enforceTopics = async (
     if (trace)
       trace.topics = {
         topicsVersion: TOPIC_MATCH_VERSION,
-        topicsRevision: saved.revision,
+        topicsRevision: revision,
         topicsStatus: "allowed",
       };
   } catch (error) {

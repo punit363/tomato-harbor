@@ -103,6 +103,40 @@ export const verifyContest = async (
     assert.equal(usage?.spent.nanorupees, 640_000n);
     assert.equal(usage?.held.nanorupees, 0n);
 
+    const snapshot = await identity.authenticate(digestKey(constrained), true);
+
+    assert.equal(snapshot?.chatPolicies?.topics?.revision, 1);
+
+    const standardKey = await fixture.regularKey();
+    const standard = await identity.authenticate(digestKey(standardKey), true);
+
+    assert.ok(standard?.chatPolicies);
+    assert.equal(standard.chatPolicies.topics, null);
+
+    await db.teamTopicPolicy.create({
+      data: {
+        teamId: standard.teamId,
+        revision: 1,
+        config: {
+          schemaVersion: 1,
+          topics: [{ id: "updated", phrases: ["fresh policy marker"] }],
+        },
+      },
+    });
+
+    assert.equal(
+      (await chat(fixture, standardKey, "fresh policy marker")).status,
+      403,
+    );
+    assert.equal(
+      await identity.revokeKey(standard.teamId, standard.keyId),
+      true,
+    );
+    assert.equal(
+      (await chat(fixture, standardKey, "fresh policy marker")).status,
+      401,
+    );
+
     const normalized = await budget.configure(stored.teamId, {
       tokens: null,
       nanorupees: null,

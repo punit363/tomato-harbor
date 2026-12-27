@@ -82,6 +82,7 @@ export const createChatCompletion =
         request.identity!.teamId,
         topics,
         cancellation.signal,
+        request.identity!.chatPolicies?.topics,
       );
 
       if (cancellation.signal.aborted || reply.destroyed) return;
@@ -115,6 +116,7 @@ export const createChatCompletion =
             ? (request.get("x-tomato-eval-provider") ?? "")
             : undefined,
         store: routing,
+        snapshot: request.identity!.chatPolicies?.routing,
         catalog: budget.catalog,
         limits: budget.limits,
         signal: cancellation.signal,

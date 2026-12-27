@@ -6,14 +6,23 @@ export interface KeyMaterial {
   name: string;
   rpm: number | null;
 }
+interface PolicySnapshot {
+  topics: { revision: number; config: unknown } | null;
+  routing: { revision: number; config: unknown } | null;
+}
+
 export interface Identity {
   teamId: string;
   keyId: string;
   rpm: number | null;
   contest?: true;
+  chatPolicies?: PolicySnapshot;
 }
 export interface IdentityStore {
-  authenticate(digest: string): Promise<Identity | undefined>;
+  authenticate(
+    digest: string,
+    loadChatPolicies?: boolean,
+  ): Promise<Identity | undefined>;
   createTeam(
     name: string,
     key: KeyMaterial,
@@ -29,17 +38,26 @@ export interface IdentityStore {
 type Database = ReturnType<typeof createDatabase>["db"];
 export const createIdentityStore = (db: Database): IdentityStore => {
   return {
-    authenticate: async (digest) => {
+    authenticate: async (digest, loadChatPolicies = false) => {
       // Delegated evaluation credentials share their creator's RPM identity and expire with the lease.
       const rows = await db.$queryRaw<
-        (Omit<Identity, "contest"> & { contest: boolean })[]
+        (Omit<Identity, "contest" | "chatPolicies"> &
+          PolicySnapshot & { contest: boolean })[]
       >`
         SELECT k.team_id AS "teamId",
           CASE WHEN r.id IS NULL THEN k.id ELSE r.creator_key_id END AS "keyId",
           CASE WHEN r.id IS NULL THEN k.rpm ELSE LEAST(30, k.rpm, c.rpm) END AS rpm,
-          t.contest_expires_at IS NOT NULL AS contest
+          t.contest_expires_at IS NOT NULL AS contest,
+          CASE WHEN tp.team_id IS NOT NULL THEN
+            jsonb_build_object('revision', tp.revision, 'config', tp.config)
+          END AS topics,
+          CASE WHEN rp.team_id IS NOT NULL THEN
+            jsonb_build_object('revision', rp.revision, 'config', rp.config)
+          END AS routing
         FROM api_keys k
         JOIN teams t ON t.id = k.team_id
+        LEFT JOIN team_topic_policies tp ON ${loadChatPolicies} AND tp.team_id = t.id
+        LEFT JOIN team_routing_policies rp ON ${loadChatPolicies} AND rp.team_id = t.id
         LEFT JOIN evaluation_runs r ON r.team_id = k.team_id AND r.worker_key_id = k.id
         LEFT JOIN api_keys c ON c.team_id = r.team_id AND c.id = r.creator_key_id
         WHERE k.digest = ${digest} AND k.revoked_at IS NULL AND t.active
@@ -53,9 +71,13 @@ export const createIdentityStore = (db: Database): IdentityStore => {
 
       if (!rows.length) return undefined;
 
-      const { contest, ...identity } = rows[0]!;
+      const { contest, topics, routing, ...identity } = rows[0]!;
 
-      return contest ? { ...identity, contest: true } : identity;
+      return {
+        ...identity,
+        ...(contest ? { contest: true as const } : {}),
+        ...(loadChatPolicies ? { chatPolicies: { topics, routing } } : {}),
+      };
     },
 
     createTeam: async (name, key) => {
