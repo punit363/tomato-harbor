@@ -1,3 +1,8 @@
+import {
+  publicReleaseOrigin,
+  verifyPublicEndpoints,
+} from "./release-probes.js";
+
 const repository = "https://api.github.com/repos/punit363/tomato-harbor";
 
 const load = async (url: string | URL) => {
@@ -42,71 +47,40 @@ const verifyRepository = async () => {
   );
 };
 
-const isPublicOrigin = (url: URL) =>
-  url.protocol === "https:" &&
-  !url.username &&
-  !url.password &&
-  url.pathname === "/" &&
-  !url.search &&
-  !url.hash &&
-  url.hostname.includes(".") &&
-  !/\.(?:localhost|local|internal)$/.test(url.hostname) &&
-  !/^\d+(?:\.\d+){3}$/.test(url.hostname);
+const main = async () => {
+  const args = process.argv.slice(2);
+  const judgeOff = args[0] === "--hooks-disabled";
+  const [candidate, ...extra] = judgeOff ? args.slice(1) : args;
 
-const verifyDeployment = async (candidate: string) => {
-  const origin = new URL(candidate);
-
-  if (!isPublicOrigin(origin))
-    throw new Error("Use the public HTTPS origin with no path or credentials");
-
-  const pages = ["/", "/refund"];
-
-  for (const page of pages) {
-    const response = await load(new URL(page, origin));
-
-    if (!response.headers.get("content-type")?.includes("text/html"))
-      throw new Error(`${page} did not return HTML`);
-
-    await response.body?.cancel();
-  }
-
-  const health = (await (await load(new URL("/healthz", origin))).json()) as {
-    service?: string;
-  };
-  const discovery = (await (
-    await load(new URL("/api/eval/providers", origin))
-  ).json()) as { providers?: string[] };
-
-  if (
-    health.service !== "gateway" ||
-    !Array.isArray(discovery.providers) ||
-    !["openai", "gemini"].every((provider) =>
-      discovery.providers!.includes(provider),
-    )
-  )
+  if (extra.length || candidate?.startsWith("--") || (judgeOff && !candidate))
     throw new Error(
-      "The public gateway or real-provider discovery is incomplete",
+      "Usage: public-release-check.ts [--hooks-disabled] [HTTPS origin]",
     );
 
-  console.log(
-    JSON.stringify({
-      deployment: origin.origin,
-      pages,
-      gateway: health.service,
-      discoveredProviders: discovery.providers,
-      paidInferenceRequests: 0,
-    }),
+  const origin = candidate ? publicReleaseOrigin(candidate) : undefined;
+
+  await verifyRepository();
+
+  if (!origin) {
+    console.log(
+      JSON.stringify({ deployment: "pending", paidInferenceRequests: 0 }),
+    );
+
+    return;
+  }
+
+  const result = await verifyPublicEndpoints(
+    origin,
+    judgeOff ? "disabled" : "enabled",
   );
+
+  console.log(JSON.stringify(result, null, 2));
+
+  if (result.status === "failed") process.exitCode = 1;
 };
 
 try {
-  await verifyRepository();
-
-  const candidate = process.argv[2];
-
-  if (candidate) await verifyDeployment(candidate);
-  else
-    console.log("Deployment URL pending. Repository verification completed.");
+  await main();
 } catch (error) {
   console.error(
     error instanceof Error
@@ -115,5 +89,3 @@ try {
   );
   process.exitCode = 1;
 }
-
-export {};
