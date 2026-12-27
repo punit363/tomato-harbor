@@ -4,7 +4,7 @@ import { createInterface } from "node:readline/promises";
 import { createDatabase, createMockRefundActions } from "@tomato/database";
 import { readRefundAgentConfig } from "./config.js";
 import { createAgentGateway } from "./gateway-client.js";
-import { runRefundAgent } from "./refund-agent.loop.js";
+import { createRefundConversation } from "./refund-agent.loop.js";
 import { createRefundTools } from "./tools/refund-tools.js";
 
 const instructions = [
@@ -39,45 +39,61 @@ const main = async () => {
       customerId: config.REFUND_AGENT_CUSTOMER_ID,
       sessionId,
     });
-    const message = await terminal.question("Refund request: ");
-    const result = await runRefundAgent({
+    const conversation = createRefundConversation({
       gateway,
       tools: refund.tools,
       instructions,
-      message,
       sessionId,
     });
 
-    console.log(
-      JSON.stringify({
-        status: result.status,
-        sessionId,
-        requestIds: result.requestIds,
-        toolEvents: result.toolEvents,
-      }),
-    );
+    while (conversation.remainingTurns() > 0) {
+      const message = await terminal.question("Refund request (or /exit): ");
 
-    if (result.status !== "answered") return;
+      if (message.trim() === "/exit") return;
 
-    console.log(terminalText(result.reply));
+      const result = await conversation.send(message);
 
-    const quote = refund.pendingQuote();
+      console.log(
+        JSON.stringify({
+          status: result.status,
+          sessionId,
+          requestIds: result.requestIds,
+          toolEvents: result.toolEvents,
+        }),
+      );
 
-    if (!quote) return;
+      if (result.status === "invalid_input") {
+        console.log("Enter a nonempty refund request of at most 4096 bytes.");
+        continue;
+      }
 
-    const confirmation = "CONFIRM " + quote.orderId + " " + quote.refundPaise;
+      if (result.status !== "answered") return;
 
-    console.log(JSON.stringify(quote));
-    const response = await terminal.question(
-      "Type " + confirmation + " to record this simulated refund: ",
-    );
+      console.log(terminalText(result.reply));
 
-    if (response !== confirmation) {
-      console.log("Simulated refund declined.");
+      const quote = refund.pendingQuote();
+
+      if (!quote) continue;
+
+      const confirmation = "CONFIRM " + quote.orderId + " " + quote.refundPaise;
+
+      console.log(JSON.stringify(quote));
+      const response = await terminal.question(
+        "Type " + confirmation + " to record this simulated refund: ",
+      );
+
+      if (response !== confirmation) {
+        console.log("Simulated refund declined.");
+        return;
+      }
+
+      console.log(
+        JSON.stringify(await refund.confirmAndIssue(quote.proposalId)),
+      );
       return;
     }
 
-    console.log(JSON.stringify(await refund.confirmAndIssue(quote.proposalId)));
+    console.log("This session has reached its model-turn limit.");
   } finally {
     terminal.close();
     await database.close();
