@@ -50,7 +50,7 @@ export const AdminSignIn = ({ onSignIn }: { onSignIn: () => void }) => {
 
   return (
     <section className="panel connect">
-      <h2>Operator sign-in</h2>
+      <h1>Operator sign-in</h1>
       <p>Enter your administrator key to start a 30-minute session.</p>
       <form onSubmit={(event) => void submit(event)}>
         <label>

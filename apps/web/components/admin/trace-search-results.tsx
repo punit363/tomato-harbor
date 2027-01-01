@@ -117,7 +117,9 @@ export const TraceSearchResults = ({
                         </small>
                       </td>
                       <td>
-                        {item.status ?? "—"} {item.httpStatus ?? ""}
+                        <span className="outcome" data-status={item.status}>
+                          {item.status ?? "—"} {item.httpStatus ?? ""}
+                        </span>
                       </td>
                       <td>
                         {item.provider ?? "—"}

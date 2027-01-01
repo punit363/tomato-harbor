@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { cookies } from "next/headers";
-import Link from "next/link";
+import { Brand } from "../../components/brand";
 import styles from "../../components/demo/demo.module.css";
 import { AdminConsole } from "../../components/admin/console";
 import { GuestSessionExpiry } from "../../components/demo/session-expiry";
@@ -26,9 +26,7 @@ const JudgeDemo = async () => {
   return (
     <div className={styles.demo}>
       <header className={styles.header}>
-        <Link className={styles.brand} href="/">
-          Tomato Harbor
-        </Link>
+        <Brand />
       </header>
       <main className={styles.guestLayout}>
         <section className={styles.intro}>

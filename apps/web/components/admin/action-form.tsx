@@ -6,16 +6,19 @@ export const ActionForm = ({
   children,
   submit,
   label = "Save changes",
+  successMessage = "Saved successfully.",
   confirm,
 }: {
   title: string;
   children: ReactNode;
   submit: (data: FormData) => Promise<void>;
   label?: string;
+  successMessage?: string;
   confirm?: string;
 }) => {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
+
   const run = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
 
@@ -28,7 +31,7 @@ export const ActionForm = ({
 
     try {
       await submit(data);
-      setMessage("Saved successfully.");
+      setMessage(successMessage);
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "Request failed");
     } finally {

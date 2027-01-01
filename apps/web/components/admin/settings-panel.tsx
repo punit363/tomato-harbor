@@ -38,6 +38,7 @@ export const SettingsPanel = ({
             : `${kind[0]!.toUpperCase()}${kind.slice(1)} settings`
         }
         label="Load current settings"
+        successMessage="Settings loaded."
         submit={read}
       >
         <p>

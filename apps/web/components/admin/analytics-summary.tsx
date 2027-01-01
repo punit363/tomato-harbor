@@ -42,7 +42,7 @@ export const AnalyticsOverview = ({ summary }: { summary: Summary }) => {
     {
       label: "Requests",
       value: traffic.requests,
-      detail: `${traffic.successes} successful · ${traffic.errors} errors · ${traffic.cancellations} cancelled`,
+      detail: `${traffic.successes} successful · ${traffic.errors} ${traffic.errors === "1" ? "error" : "errors"} · ${traffic.cancellations} cancelled`,
     },
     {
       label: "Error rate",

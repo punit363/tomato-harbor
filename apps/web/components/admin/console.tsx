@@ -1,5 +1,7 @@
 "use client";
 import Link from "next/link";
+import { Brand } from "../brand";
+import { Icon } from "../icon";
 import { useEffect, useMemo, useState } from "react";
 import { adminApi } from "./api";
 import { AdminSignIn, adminSessionRequest } from "./sign-in";
@@ -10,20 +12,7 @@ import { ExperimentsPanel } from "./experiments/experiments-panel";
 import { EvaluationPanel } from "./evaluation-panel";
 import { AnalyticsPanel } from "./analytics-panel";
 import { TracePanel } from "./trace-panel";
-
-const sections = [
-  "Teams",
-  "API keys",
-  "Budgets",
-  "Routing",
-  "Guardrails",
-  "Cache",
-  "Analytics",
-  "Traces",
-  "Evaluations",
-  "Experiments",
-] as const;
-type Section = (typeof sections)[number];
+import { Sidebar, sectionHelp, type Section } from "./sidebar";
 
 export const AdminConsole = ({ demo = false }: { demo?: boolean }) => {
   const [connected, setConnected] = useState<boolean | null>(
@@ -93,42 +82,37 @@ export const AdminConsole = ({ demo = false }: { demo?: boolean }) => {
     }
   };
 
+  if (!connected && !demo) {
+    return (
+      <main className="operator-login">
+        <Brand />
+        {sessionError && <p role="alert">{sessionError}</p>}
+        {connected === null ? (
+          <p role="status">Checking your session…</p>
+        ) : (
+          <AdminSignIn
+            onSignIn={() => {
+              setConnected(true);
+              setSessionError("");
+            }}
+          />
+        )}
+        <Link href="/demo">
+          Explore the judge demo without a key <Icon name="arrow" />
+        </Link>
+      </main>
+    );
+  }
+
   return (
     <div className="console">
-      <aside>
-        <Link className="brand" href="/">
-          ◉{" "}
-          <span>
-            Tomato<small>AI Platform</small>
-          </span>
-        </Link>
-        <p className="nav-label">Administration</p>
-        <nav aria-label="Administration">
-          {sections.map((item) => (
-            <button
-              key={item}
-              aria-current={section === item ? "page" : undefined}
-              onClick={() => setSection(item)}
-            >
-              {item}
-            </button>
-          ))}
-        </nav>
-        <Link className="refund-demo-link" href={demo ? "/" : "/refund"}>
-          {demo ? "Public walkthrough" : "Refund demo"}
-        </Link>
-        <p className="aside-note">
-          One gateway.
-          <br />
-          Team-level control.
-        </p>
-      </aside>
+      <Sidebar section={section} select={setSection} demo={demo} />
       <main>
-        <header>
+        <header className="console-header">
           <span>
             {demo ? "Demo walkthrough" : "Platform operations"} / {section}
           </span>
-          <span>
+          <span className="session-indicator" data-active={connected === true}>
             {connected
               ? "Signed in"
               : connected === null
@@ -138,7 +122,7 @@ export const AdminConsole = ({ demo = false }: { demo?: boolean }) => {
         </header>
         <div className="content">
           {demo && (
-            <section className="panel" aria-label="Demo environment">
+            <section className="demo-notice" aria-label="Demo environment">
               <h2>Demo walkthrough</h2>
               <p>
                 You can use the dashboard controls in this shared sandbox. Its
@@ -151,36 +135,29 @@ export const AdminConsole = ({ demo = false }: { demo?: boolean }) => {
               </p>
             </section>
           )}
-          <div className="title-row">
-            <div>
-              <h1>{section}</h1>
-              <p>Manage the boundaries your teams build on.</p>
+          {connected && (
+            <div className="title-row">
+              <div>
+                <h1>{section}</h1>
+                <p>{sectionHelp[section]}</p>
+              </div>
+              {demo && (
+                <form action="/demo/session?end=1" method="post">
+                  <button type="submit">End demo session</button>
+                </form>
+              )}
+              {!demo && (
+                <button disabled={signingOut} onClick={() => void signOut()}>
+                  {signingOut ? "Signing out…" : "Sign out"}
+                </button>
+              )}
             </div>
-            {connected && demo && (
-              <form action="/demo/session?end=1" method="post">
-                <button type="submit">End demo session</button>
-              </form>
-            )}
-            {connected && !demo && (
-              <button disabled={signingOut} onClick={() => void signOut()}>
-                {signingOut ? "Signing out…" : "Sign out"}
-              </button>
-            )}
-          </div>
+          )}
           {sessionError && <p role="alert">{sessionError}</p>}
-          {connected === null ? (
-            <p role="status">Checking your session…</p>
-          ) : !connected && demo ? (
+          {!connected ? (
             <Link href="/demo">
               <u>Restart demo</u>
             </Link>
-          ) : !connected ? (
-            <AdminSignIn
-              onSignIn={() => {
-                setConnected(true);
-                setSessionError("");
-              }}
-            />
           ) : (
             <div key={generation}>
               {section !== "Teams" && (

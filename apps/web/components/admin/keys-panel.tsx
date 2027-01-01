@@ -54,7 +54,12 @@ export const KeysPanel = ({ api, team }: { api: AdminApi; team: string }) => {
 
   return (
     <>
-      <ActionForm title="API keys" label="Refresh keys" submit={() => load()}>
+      <ActionForm
+        title="API keys"
+        label="Refresh keys"
+        successMessage="Keys refreshed."
+        submit={() => load()}
+      >
         <p>Only key prefixes are listed. Full keys cannot be recovered.</p>
       </ActionForm>
       <section className="panel">
