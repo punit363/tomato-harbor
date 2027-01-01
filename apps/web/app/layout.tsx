@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import localFont from "next/font/local";
 import "./globals.css";
+import "../components/admin/console.css";
+import "../components/admin/panels.css";
 
 const geistSans = localFont({
   src: "./fonts/GeistVF.woff",
@@ -12,7 +14,7 @@ const geistMono = localFont({
 });
 
 export const metadata: Metadata = {
-  title: "Tomato · AI Platform",
+  title: "Tomato Harbor · AI Platform",
   description: "Team AI budgets, routing, guardrails and cache administration",
 };
 

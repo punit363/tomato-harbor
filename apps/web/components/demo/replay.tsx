@@ -1,21 +1,25 @@
 "use client";
 
 import { useState } from "react";
+import { Icon } from "../icon";
 import styles from "./demo.module.css";
 
 const scenarios = {
   fallback: {
     label: "Provider fallback",
+    icon: "route",
     description:
-      "Replay the verified request that excluded OpenAI with the contest chaos header.",
+      "The team preferred OpenAI. A test header excluded it for this request.",
     outcome: "Gemini served the request",
-    details: "HTTP 200 in 2.26 seconds · 13 input tokens · 1 output token",
+    facts: [
+      ["Status", "HTTP 200"],
+      ["Latency", "2.26 s"],
+      ["Input tokens", "13"],
+      ["Output tokens", "1"],
+    ],
     steps: [
-      ["Route selected", "The team’s priority policy preferred OpenAI."],
-      [
-        "Provider excluded",
-        "The chaos header made OpenAI unavailable for this request.",
-      ],
+      ["Route selected", "The gateway applied the team’s priority policy."],
+      ["Provider excluded", "The chaos header simulated an OpenAI outage."],
       ["Completion returned", "Gemini handled the first provider attempt."],
       [
         "Usage settled",
@@ -25,11 +29,16 @@ const scenarios = {
   },
   refund: {
     label: "Refund eligibility",
+    icon: "receipt",
     description:
-      "Try a sample support case for a missing item in a delivered order.",
+      "A customer reported one missing Paneer wrap in a delivered order.",
     outcome: "Eligible for a ₹149 simulated refund",
-    details:
-      "Sample order DEMO-1001 · 1 missing Paneer wrap · confirmation required",
+    facts: [
+      ["Order", "DEMO-1001"],
+      ["Missing", "1 item"],
+      ["Quote", "₹149"],
+      ["Approval", "Required"],
+    ],
     steps: [
       [
         "Order looked up",
@@ -56,7 +65,10 @@ export const DemoReplay = () => {
   const current = scenarios[scenario];
 
   return (
-    <section className={styles.replay} aria-label="Demo replay">
+    <section className={styles.replay} aria-label="Demo replay" data-ui="">
+      <div className={styles.replayTitle}>
+        <Icon name="Traces" /> Request replay
+      </div>
       <div className={styles.switcher}>
         {Object.entries(scenarios).map(([id, item]) => (
           <button
@@ -65,17 +77,25 @@ export const DemoReplay = () => {
             aria-pressed={scenario === id}
             onClick={() => setScenario(id as keyof typeof scenarios)}
           >
-            {item.label}
+            <Icon name={item.icon} /> {item.label}
           </button>
         ))}
       </div>
       <div className={styles.result} aria-live="polite">
-        <p>{current.description}</p>
         <h2>{current.outcome}</h2>
-        <p className={styles.metrics}>{current.details}</p>
+        <p>{current.description}</p>
+        <dl className={styles.facts}>
+          {current.facts.map(([label, value]) => (
+            <div key={label}>
+              <dt>{label}</dt>
+              <dd>{value}</dd>
+            </div>
+          ))}
+        </dl>
         <ol className={styles.timeline}>
           {current.steps.map(([title, detail]) => (
             <li key={title}>
+              <Icon name="check" />
               <strong>{title}</strong>
               <span>{detail}</span>
             </li>

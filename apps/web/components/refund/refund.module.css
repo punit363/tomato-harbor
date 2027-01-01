@@ -2,38 +2,36 @@
   max-width: 1200px;
   margin: 0 auto;
   padding: 32px clamp(16px, 4vw, 56px) 56px;
-  color: #18211e;
+  color: var(--ink);
 }
 
 .header,
 .conversationHeading,
 .orderHeading {
   display: flex;
-  align-items: start;
+  align-items: center;
   justify-content: space-between;
   gap: 12px;
 }
 
 .header {
   margin-bottom: 24px;
+  padding-bottom: 22px;
+  border-bottom: 1px solid var(--line);
 }
 
-.header h1 {
-  margin: 5px 0;
-  letter-spacing: -0.035em;
-  font-size: clamp(28px, 4vw, 46px);
+.conversationHeading h1 {
+  font-size: 22px;
+  margin: 0;
+}
+.desk .error {
+  color: var(--tomato-dark);
 }
 
-.header p,
 .orders p,
 .outcome p,
 .quote p {
   margin: 5px 0;
-}
-
-.brand {
-  color: #962c22;
-  font-weight: 650;
 }
 
 .layout {
@@ -45,9 +43,9 @@
 
 .panel {
   padding: clamp(14px, 2vw, 24px);
-  border: 1px solid #dbe3dd;
-  border-radius: 10px;
-  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
 }
 
 .panel h2 {
@@ -55,20 +53,13 @@
   font-size: 20px;
 }
 
-.signIn {
-  max-width: 420px;
-}
-
-.desk button {
-  border: 1px solid #b8c8bf;
-  border-radius: 6px;
-}
-
-.desk button[type="submit"],
 .quote button {
-  background: #163c30;
-  color: #fff;
-  border-color: #163c30;
+  background: var(--herb);
+  color: white;
+  border-color: var(--herb);
+}
+.quote button:enabled:hover {
+  background: var(--ink);
 }
 
 .chat {
@@ -96,12 +87,12 @@
 
 .customer {
   justify-self: end;
-  background: #e4f1eb;
+  background: var(--sage);
 }
 
 .assistant {
   justify-self: start;
-  background: #f0f2f1;
+  background: var(--ground);
 }
 
 .orders,
@@ -113,7 +104,7 @@
 
 .orders > li {
   padding: 12px 0;
-  border-top: 1px solid #dbe3dd;
+  border-top: 1px solid var(--line);
 }
 
 .orders button,
@@ -134,7 +125,7 @@
   margin: 12px 0;
   border: 1px solid #c3d8ca;
   border-radius: 6px;
-  background: #eef8f2;
+  background: var(--sage);
   overflow-wrap: anywhere;
 }
 
@@ -143,7 +134,7 @@
 }
 
 .error {
-  background: #fff3f1;
+  background: var(--blush);
   border-color: #e9c6bf;
 }
 

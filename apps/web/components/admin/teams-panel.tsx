@@ -19,9 +19,9 @@ export const TeamsPanel = ({
   const [error, setError] = useState("");
 
   return (
-    <>
+    <div className="teams-grid">
       <ActionForm
-        title="Teams"
+        title="Team directory"
         label="Load teams"
         submit={async () => {
           const data = await api("teams");
@@ -31,7 +31,7 @@ export const TeamsPanel = ({
       >
         <p>Select a team to manage its limits and policies.</p>
       </ActionForm>
-      <section className="panel">
+      <section className="panel directory">
         <p role="status">{error}</p>
         <div className="rows">
           {teams.length ? (
@@ -45,7 +45,12 @@ export const TeamsPanel = ({
                   {team.name}
                   <small>{team.id}</small>
                 </span>
-                <span>{team.active ? "Active" : "Inactive"}</span>
+                <span
+                  className="outcome"
+                  data-status={team.active ? "success" : "inactive"}
+                >
+                  {team.active ? "Active" : "Inactive"}
+                </span>
               </button>
             ))
           ) : (
@@ -108,6 +113,6 @@ export const TeamsPanel = ({
           </button>
         </section>
       )}
-    </>
+    </div>
   );
 };

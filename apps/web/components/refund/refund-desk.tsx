@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import Link from "next/link";
+import { Brand } from "../brand";
 import {
   paise,
   readable,
@@ -133,13 +133,7 @@ export const RefundDesk = () => {
   return (
     <main className={styles.desk}>
       <header className={styles.header}>
-        <div>
-          <Link className={styles.brand} href="/">
-            Tomato
-          </Link>
-          <h1>Refund support</h1>
-          <p>Try a refund with your demo orders.</p>
-        </div>
+        <Brand />
         {session && (
           <button
             type="button"
@@ -159,7 +153,7 @@ export const RefundDesk = () => {
         <div className={styles.layout}>
           <section className={styles.panel} aria-label="Refund conversation">
             <div className={styles.conversationHeading}>
-              <h2>Conversation</h2>
+              <h1>Refund support</h1>
               <span>{session.customerId}</span>
             </div>
             <div className={styles.chat} aria-live="polite">
@@ -245,11 +239,12 @@ export const RefundDesk = () => {
           />
         </div>
       ) : (
-        <form
-          className={`${styles.panel} ${styles.signIn}`}
-          onSubmit={submitLogin}
-        >
-          <h2>Sign in to the demo</h2>
+        <form className="panel auth-panel" onSubmit={submitLogin}>
+          <h1>Refund support</h1>
+          <p>
+            Sign in with a demo customer and access code to try a simulated
+            refund.
+          </p>
           <label>
             Demo customer
             <select

@@ -1,0 +1,262 @@
+.console {
+  display: grid;
+  grid-template-columns: 236px minmax(0, 1fr);
+  min-height: 100svh;
+}
+
+.sidebar {
+  background: var(--surface);
+  padding: 22px 16px;
+  border-right: 1px solid var(--line);
+}
+
+.sidebar-top {
+  padding-left: 6px;
+}
+.sidebar .brand {
+  font-size: 22px;
+}
+.menu-toggle {
+  display: none;
+}
+.sidebar nav p {
+  font-size: 12px;
+  font-weight: 550;
+  margin: 24px 12px 6px;
+}
+
+.sidebar nav button,
+.sidebar nav a {
+  display: flex;
+  align-items: center;
+  padding: 9px 12px;
+  gap: 11px;
+  width: 100%;
+  border: none;
+  font-weight: 450;
+  color: #39443b;
+}
+.sidebar nav svg {
+  color: var(--muted);
+}
+.sidebar nav button[aria-current] {
+  color: var(--herb);
+  font-weight: 600;
+  background-color: var(--sage);
+}
+.sidebar nav button[aria-current] svg {
+  color: currentColor;
+}
+.sidebar nav a {
+  margin-top: 24px;
+  border-top: 1px solid var(--line);
+  padding-top: 20px;
+}
+.sidebar nav a:hover {
+  color: var(--tomato-dark);
+}
+.sidebar nav a svg:last-child {
+  width: 14px;
+  margin-left: auto;
+}
+
+.console-header,
+.title-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.console-header {
+  padding: 20px 32px;
+  color: var(--muted);
+  border-bottom: 1px solid var(--line);
+  font-size: 13px;
+}
+.session-indicator {
+  white-space: nowrap;
+}
+.session-indicator::before {
+  content: "";
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  margin-right: 7px;
+  background: var(--control);
+  vertical-align: 0.1em;
+}
+.session-indicator[data-active="true"]::before {
+  background: #337747;
+}
+
+.content {
+  max-width: 1164px;
+  padding: 30px 32px;
+  margin-inline: auto;
+}
+.title-row {
+  margin-bottom: 22px;
+}
+.title-row p {
+  margin: 6px 0 0;
+}
+.title-row h1 {
+  margin: 0;
+}
+.title-row button {
+  white-space: nowrap;
+}
+.title-row form button[type="submit"] {
+  background: var(--surface);
+  border-color: var(--control);
+  color: var(--ink);
+}
+.title-row form button[type="submit"]:enabled:hover {
+  background: var(--blush);
+}
+.demo-notice {
+  background: var(--sage);
+  padding: 14px 18px;
+  border-radius: 10px;
+  margin-bottom: 26px;
+}
+.demo-notice h2 {
+  font-size: 14px;
+  color: var(--herb);
+  margin-bottom: 4px;
+}
+.demo-notice p {
+  margin: 0;
+  font-size: 13px;
+  color: #435646;
+}
+.panel,
+.secret,
+.metrics {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 22px;
+  margin-bottom: 16px;
+  min-width: 0;
+}
+.panel > :last-child,
+.secret > :last-child {
+  margin-bottom: 0;
+}
+.panel p[role="status"]:empty {
+  margin: 0;
+}
+.connect,
+.auth-panel {
+  max-width: 450px;
+  margin: clamp(24px, 8vh, 96px) auto;
+  padding: clamp(22px, 4vw, 36px);
+}
+.connect::before,
+.auth-panel::before {
+  content: "";
+  display: block;
+  width: 110px;
+  aspect-ratio: 312/170;
+  background: url("/tomato-basil.svg") center / contain no-repeat;
+  margin-bottom: 20px;
+}
+.auth-panel p {
+  margin: 10px 0 24px;
+}
+.connect form {
+  margin-top: 22px;
+}
+.connect button,
+.auth-panel button {
+  width: 100%;
+}
+.connect h1,
+.auth-panel h1 {
+  font: 400 34px/1.15 var(--display);
+  letter-spacing: -0.045em;
+}
+
+@media (min-width: 901px) {
+  .sidebar {
+    position: sticky;
+    top: 0;
+    align-self: start;
+    height: 100svh;
+    overflow: auto;
+  }
+}
+@media (max-width: 900px) {
+  .console {
+    display: block;
+  }
+  .sidebar {
+    padding: 10px 16px;
+    border: 0;
+    border-bottom: 1px solid var(--line);
+  }
+  .sidebar-top {
+    padding: 0;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .menu-toggle {
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+  }
+  .sidebar nav[data-open="false"] {
+    display: none;
+  }
+  .sidebar nav button {
+    min-height: 44px;
+  }
+  .sidebar nav p {
+    margin-top: 12px;
+  }
+  .sidebar nav a {
+    margin-top: 12px;
+    padding-block: 14px;
+  }
+  .console-header {
+    padding: 14px 16px;
+  }
+  .content {
+    padding: 22px 16px;
+  }
+  .title-row {
+    flex-wrap: wrap;
+  }
+  .title-row h1 {
+    font-size: 24px;
+  }
+  .panel,
+  .secret {
+    padding: 16px;
+  }
+}
+.operator-login {
+  max-width: 480px;
+  padding: 0 16px;
+  text-align: center;
+  margin: 8vh auto 32px;
+}
+.operator-login .connect {
+  text-align: left;
+  margin: 32px auto 20px;
+}
+.operator-login > a:last-child {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--herb);
+  font-weight: 500;
+}
+.operator-login > a:last-child:hover {
+  text-decoration: underline;
+}
