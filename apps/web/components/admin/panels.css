@@ -74,6 +74,9 @@ th {
   align-items: end;
   gap: 12px;
 }
+.filter-row + small {
+  margin-top: 10px;
+}
 .filter-row label {
   min-width: min(240px, 100%);
   max-width: 100%;

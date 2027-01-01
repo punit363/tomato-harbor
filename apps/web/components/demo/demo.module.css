@@ -132,7 +132,6 @@
   border-radius: 20px;
   border: 1px solid var(--line);
   padding: clamp(1.25rem, 2.2vw, 2rem);
-  box-shadow: 0 8px 30px #2a462009;
 }
 
 .replayTitle {
@@ -170,7 +169,8 @@
   border-color: var(--tomato);
 }
 
-.switcher button:hover {
+.switcher button:enabled:hover {
+  background-color: transparent;
   color: var(--tomato-dark);
 }
 .result h2 {

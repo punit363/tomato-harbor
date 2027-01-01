@@ -14,7 +14,7 @@
   padding-left: 6px;
 }
 .sidebar .brand {
-  font-size: 22px;
+  font-size: 20px;
 }
 .menu-toggle {
   display: none;
@@ -144,6 +144,9 @@
 .panel > :last-child,
 .secret > :last-child {
   margin-bottom: 0;
+}
+.panel form > p[role="status"] {
+  margin: 10px 0 0;
 }
 .panel p[role="status"]:empty {
   margin: 0;

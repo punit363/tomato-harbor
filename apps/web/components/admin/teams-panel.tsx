@@ -23,6 +23,7 @@ export const TeamsPanel = ({
       <ActionForm
         title="Team directory"
         label="Load teams"
+        successMessage="Teams loaded."
         submit={async () => {
           const data = await api("teams");
           setTeams(data.items as typeof teams);
