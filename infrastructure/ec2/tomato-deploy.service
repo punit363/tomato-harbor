@@ -1,0 +1,12 @@
+[Unit]
+Description=Apply a checked Tomato Harbor image
+Wants=network-online.target
+After=network-online.target docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+User=ubuntu
+UMask=0077
+ExecStart=/bin/bash /home/ubuntu/tomato-harbor/deploy/bin/deploy.sh
+TimeoutStartSec=20min

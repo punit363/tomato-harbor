@@ -48,6 +48,8 @@ jobs:
         run: bun -e 'if (process.versions.bun !== "1.4.3") process.exit(1); console.log(`Bun ${process.versions.bun}`)'
       - name: Install frozen dependencies
         run: bun install --frozen-lockfile
+      - name: Check EC2 rollout with isolated fixtures
+        run: bash infrastructure/ec2/test.sh
       - name: Formatting
         run: bun run format:check
       - name: Lint
@@ -103,3 +105,66 @@ jobs:
         run: >-
           docker exec -i "$PG_CONTAINER" psql -U tomato -d tomato_ci
           -v ON_ERROR_STOP=1 < packages/database/verification/schema-constraints.sql
+
+  arm-image:
+    name: Build EC2 image
+    needs: checks
+    if: github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/main')
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    outputs:
+      digest: ${{ steps.bundle.outputs.digest }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Build the same ARM64 image for PR verification and main
+        run: |
+          docker build --platform linux/arm64 \
+            --label "org.opencontainers.image.revision=$GITHUB_SHA" \
+            --label "io.tomato.layout=$(bash infrastructure/ec2/layout.sh)" \
+            -t "tomato-harbor-ci:$GITHUB_SHA" -f infrastructure/docker/Dockerfile .
+      - name: Bundle the checked image
+        if: github.event_name == 'push'
+        id: bundle
+        run: |
+          set -o pipefail
+          docker save "tomato-harbor-ci:$GITHUB_SHA" | gzip -1 > tomato-linux-arm64.tar.gz
+          echo "digest=$(sha256sum tomato-linux-arm64.tar.gz | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v4
+        if: github.event_name == 'push'
+        with:
+          name: ec2-image
+          path: tomato-linux-arm64.tar.gz
+          compression-level: 0
+          retention-days: 1
+          if-no-files-found: error
+
+  publish:
+    # EC2 independently reads this digest from the successful main run's job list.
+    name: EC2 image ${{ needs.arm-image.outputs.digest }}
+    needs: arm-image
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository == 'punit363/tomato-harbor'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: ec2-image
+      - name: Update the rolling deployment prerelease
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          DIGEST: ${{ needs.arm-image.outputs.digest }}
+        run: |
+          echo "$DIGEST  tomato-linux-arm64.tar.gz" | sha256sum --check -
+          test "$(gh api "repos/$GH_REPO/commits/main" --jq .sha)" = "$GITHUB_SHA"
+          gh release view ec2-latest >/dev/null || gh release create ec2-latest \
+            --target "$GITHUB_SHA" --prerelease --latest=false --title "EC2 deployment (rolling)" \
+            --notes "Public ARM64 build. The rolling asset changes after main passes validation. The tag marks the initial publication only. Use the matching Actions run for the revision and SHA-256."
+          gh release upload ec2-latest tomato-linux-arm64.tar.gz --clobber
+          echo "Published ARM64 image for $GITHUB_SHA. EC2 checks for it every three minutes." >> "$GITHUB_STEP_SUMMARY"
