@@ -76,3 +76,7 @@ The checks use disposable PostgreSQL and Redis, fixture models, and local client
 Use `bun run check-types`, `bun run lint`, and `bun run test` for the workspace suites. To start only the dev data stores, run `bun run infra:up` and follow the [database and gateway setup](docs/compose-stack.md). Shared contracts and database access are in `packages/`; application services are in `apps/`.
 
 [Gateway and auth](docs/gateway-chat.md) · [Budget accounting](docs/live-budget-enforcement.md) · [Semantic cache](docs/semantic-cache.md) · [Prompt lifecycle](docs/prompt-production.md) · [Evaluation runner](docs/asynchronous-evaluations.md) · [Trace API](docs/observability-api.md) · [Refund agent](docs/refund-agent.md) · [Experiments](docs/model-experiments.md) · [MCP](docs/operator-mcp.md)
+
+## Automated deployment
+
+See the [EC2 release guide](docs/ec2-deployment.md) for the main branch build, host timer, deployment checks and rollback.

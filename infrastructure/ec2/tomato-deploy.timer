@@ -1,0 +1,10 @@
+[Unit]
+Description=Check for a new Tomato Harbor main release
+
+[Timer]
+OnBootSec=90s
+OnUnitInactiveSec=3min
+AccuracySec=10s
+
+[Install]
+WantedBy=timers.target
